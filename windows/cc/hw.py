@@ -307,7 +307,7 @@ class Hardware:
         directory = directory or os.path.join(os.path.expanduser("~"), "Desktop")
         try:
             os.makedirs(directory, exist_ok=True)
-            path = os.path.join(directory, "hassetx9-bridge.json")
+            path = os.path.join(directory, "haseetx9-bridge.json")
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(report, f, indent=2)
             return path

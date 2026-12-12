@@ -21,7 +21,7 @@ tree also carries drivers for other TUXEDO models (ITE controllers, sensors,
 NVIDIA power control) which a Clevo keyboard does not use and which are not
 here.
 
-`hassetx9-controlcenter --install-driver` (root) copies this folder to
-`/usr/src/hassetx9-drivers-4.25.2`, writes a `dkms.conf` that matches the
+`haseetx9-controlcenter --install-driver` (root) copies this folder to
+`/usr/src/haseetx9-drivers-4.25.2`, writes a `dkms.conf` that matches the
 kernel's compiler and runs `dkms add/build/install`. The app's
 «Разрешить доступ» button does the same when the devices are missing.

@@ -1,6 +1,6 @@
 """grant: the one-time root setup that hands the hardware to the user's group.
 
-Run as `hassetx9-controlcenter --grant` through pkexec (the window does that). It writes one udev rule, the
+Run as `haseetx9-controlcenter --grant` through pkexec (the window does that). It writes one udev rule, the
 modules-load lines and a oneshot service that chmods the sysfs attributes at boot (udev cannot change
 permissions inside /sys from its sandbox), then fixes the devices that exist right now.
 """
@@ -13,10 +13,15 @@ import subprocess
 
 from . import core
 
-RULE = "/etc/udev/rules.d/99-hassetx9-cc.rules"
-MODLOAD = "/etc/modules-load.d/hassetx9-cc.conf"
-PERMS_SH = "/usr/local/lib/hassetx9-cc/perms.sh"
-PERMS_UNIT = "/etc/systemd/system/hassetx9-cc-perms.service"
+RULE = "/etc/udev/rules.d/99-haseetx9-cc.rules"
+MODLOAD = "/etc/modules-load.d/haseetx9-cc.conf"
+PERMS_SH = "/usr/local/lib/haseetx9-cc/perms.sh"
+PERMS_UNIT = "/etc/systemd/system/haseetx9-cc-perms.service"
+# paths of the build with the old spelling: removed on the next grant/install
+LEGACY_RULE = "/etc/udev/rules.d/99-hassetx9-cc.rules"
+LEGACY_MODLOAD = "/etc/modules-load.d/hassetx9-cc.conf"
+LEGACY_PERMS_SH = "/usr/local/lib/hassetx9-cc/perms.sh"
+LEGACY_PERMS_UNIT = "/etc/systemd/system/hassetx9-cc-perms.service"
 MODE_FILE = "/sys/devices/platform/tuxedo_keyboard/kbd_backlight_mode"
 
 
@@ -70,14 +75,31 @@ def fix_now(group):
             pass
 
 
+def _cleanup_legacy():
+    """drop the files of the build with the old spelling (Hasse -> Hasee)"""
+    for path in (LEGACY_RULE, LEGACY_MODLOAD, LEGACY_PERMS_SH, LEGACY_PERMS_UNIT):
+        try:
+            os.remove(path)
+        except Exception:
+            pass
+    try:
+        os.rmdir("/usr/local/lib/hassetx9-cc")
+    except Exception:
+        pass
+    _run(["systemctl", "disable", "--now", "hassetx9-cc-perms.service"])
+    _run(["systemctl", "daemon-reload"])
+    _run(["udevadm", "control", "--reload-rules"])
+
+
 def root_setup():
     user, group = _caller()
     if os.geteuid() != 0:
         print(json.dumps({"ok": False, "error": "not root"}))
         return 1
 
+    _cleanup_legacy()
     rule = (
-        "# HasseTX9 ControlCenter: keyboard backlight and fans\n"
+        "# Hasee TX9 Control Center: keyboard backlight and fans\n"
         'SUBSYSTEM=="leds", KERNEL=="*kbd_backlight*", GROUP="%s", MODE="0660"\n'
         'KERNEL=="tuxedo_io", GROUP="%s", MODE="0660"\n' % (group, group)
     )
@@ -89,7 +111,7 @@ def root_setup():
 
     perms = (
         "#!/bin/sh\n"
-        "# HasseTX9 ControlCenter: hand the keyboard backlight, the fans and the fan ioctl to the user's group.\n"
+        "# Hasee TX9 Control Center: hand the keyboard backlight, the fans and the fan ioctl to the user's group.\n"
         "# udev's RUN sandbox mounts /sys read-only, so this runs from a oneshot service instead.\n"
         "for i in 1 2 3 4 5 6 7 8 9 10 11 12; do\n"
         "  [ -e /sys/class/leds/rgb:kbd_backlight ] && break\n"
@@ -111,7 +133,7 @@ def root_setup():
 
     unit = (
         "[Unit]\n"
-        "Description=HasseTX9 ControlCenter: access to the keyboard backlight and the fans\n"
+        "Description=Hasee TX9 Control Center: access to the keyboard backlight and the fans\n"
         "After=systemd-modules-load.service systemd-udevd.service\n"
         "Wants=systemd-modules-load.service\n"
         "\n[Service]\n"
@@ -137,9 +159,9 @@ def root_setup():
         _run(["udevadm", "trigger", "--subsystem-match=leds"])
         _run(["udevadm", "trigger", "--subsystem-match=usb"])
 
-    _run(["systemctl", "enable", "--now", "hassetx9-cc-perms.service"])
+    _run(["systemctl", "enable", "--now", "haseetx9-cc-perms.service"])
     if drv and drv["ok"]:
-        _run(["systemctl", "restart", "hassetx9-cc-perms.service"])
+        _run(["systemctl", "restart", "haseetx9-cc-perms.service"])
     fix_now(group)
 
     ok = core.writable()
@@ -151,7 +173,7 @@ def root_setup():
 def grant_command():
     """the argument list the window runs to ask for root, or None without pkexec"""
     exe = shutil.which("pkexec")
-    app = os.environ.get("HASSETX9_CC_APP") or shutil.which("hassetx9-controlcenter")
+    app = os.environ.get("HASEETX9_CC_APP") or shutil.which("haseetx9-controlcenter")
     if not exe or not app:
         return None
     return [exe, app, "--grant"]

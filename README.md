@@ -1,7 +1,10 @@
-# HaseeTX9 ControlCenter
+# Hasee TX9 Control Center
 
-Подсветка клавиатуры и вентиляторы Clevo / TUXEDO — одна программа для Linux и Windows.
-Одно окно, одни настройки, один релиз на обе системы.
+Подсветка клавиатуры и вентиляторы ноутбука **Hasee TX9** (Clevo / TUXEDO) — одна
+программа для Linux и Windows. Одно окно, одни настройки, один релиз на обе системы.
+
+**Hasee TX9 Control Center** — keyboard backlight, effects and fan control for the
+Hasee TX9 (Clevo/TUXEDO barebone) on Linux and Windows.
 
 - **Linux** — GTK4 / libadwaita: обычное окно, значок в меню приложений, никакой оболочки
   не нужно. Работает в Hyprland, niri, GNOME, KDE, Xfce и нормально выглядит в любом
@@ -14,15 +17,13 @@
 Интерфейс на русском и английском — язык переключается в меню **⋮ → Язык**, а акцент окна
 подстраивается под выбранный цвет подсветки.
 
-**Keyboard backlight, effects and fan control for Clevo/TUXEDO laptops — Linux and Windows.**
-
 ## Скачать
 
-Все файлы — в одном релизе: [Releases](https://github.com/Duchkoff/HasseTX9-ControlCenter/releases/latest).
+Все файлы — в одном релизе: [Releases](https://github.com/Duchkoff/HaseeTX9-ControlCenter/releases/latest).
 
 | Система | Что скачать |
 | --- | --- |
-| Windows 10/11 | `HasseTX9ControlCenter.exe` |
+| Windows 10/11 | `HaseeTX9ControlCenter.exe` |
 | Arch, Manjaro, EndeavourOS | `*.pkg.tar.zst` |
 | Debian, Ubuntu, Mint | `*_amd64.deb` |
 | Fedora, openSUSE | `*.x86_64.rpm` |
@@ -49,8 +50,8 @@
 - Кривая вентиляторов с редактированием мышью: тянуть точки, двойной клик — добавить,
   правый клик — убрать.
 - Каждый вентилятор отдельно: «По кривой» или «Вручную» со своей скоростью.
-- Всё сохраняется: на Linux — в `~/.config/hassetx9-cc/state.json`, на Windows — в
-  `%APPDATA%\HasseTX9CC\state.json`. Формат общий, настройки можно переносить.
+- Всё сохраняется: на Linux — в `~/.config/haseetx9-cc/state.json`, на Windows — в
+  `%APPDATA%\HaseeTX9CC\state.json`. Формат общий, настройки можно переносить.
 - Трей на обеих системах: крестик скрывает окно, в меню значка — «Показать окно»,
   «Запускать с системой» и «Выход». Анимация и кривая вентиляторов продолжают работать
   в трее. На Windows автозапуск стартует в трее и ничего не пишет в железо до первого
@@ -69,8 +70,8 @@
 **Одна команда на любом дистрибутиве:**
 
 ```sh
-git clone https://github.com/Duchkoff/HasseTX9-ControlCenter
-cd HasseTX9-ControlCenter
+git clone https://github.com/Duchkoff/HaseeTX9-ControlCenter
+cd HaseeTX9-ControlCenter
 sudo ./install.sh
 ```
 
@@ -87,10 +88,10 @@ sudo ./install.sh
 | Система | Как поставить |
 | --- | --- |
 | Arch, Manjaro, EndeavourOS | готовый `*.pkg.tar.zst` из релиза или `makepkg -si` в этой папке |
-| Debian, Ubuntu, Mint | `sudo apt install ./hassetx9-controlcenter_*_amd64.deb` из релиза |
-| Fedora | `sudo dnf install ./hassetx9-controlcenter-*.rpm` из релиза |
-| openSUSE | `sudo zypper install ./hassetx9-controlcenter-*.rpm` из релиза |
-| Alpine | `sudo apk add --allow-untrusted ./hassetx9-controlcenter-*.apk` из релиза |
+| Debian, Ubuntu, Mint | `sudo apt install ./haseetx9-controlcenter_*_amd64.deb` из релиза |
+| Fedora | `sudo dnf install ./haseetx9-controlcenter-*.rpm` из релиза |
+| openSUSE | `sudo zypper install ./haseetx9-controlcenter-*.rpm` из релиза |
+| Alpine | `sudo apk add --allow-untrusted ./haseetx9-controlcenter-*.apk` из релиза |
 | Любая система | `sudo ./install.sh` — ставит всё, включая модули |
 
 Пакеты уже содержат исходники модулей: после установки они один раз собираются через DKMS
@@ -104,20 +105,20 @@ packaging/build.sh deb rpm    # только нужные
 ```
 
 `nfpm` скачивается сам в `packaging/.bin`, если его нет в PATH. Пакеты ставят файлы в `/usr`,
-включая юнит `hassetx9-controlcenter.service` для автозапуска в фоне. Готовые пакеты лежат
+включая юнит `haseetx9-controlcenter.service` для автозапуска в фоне. Готовые пакеты лежат
 в разделе **Releases** на GitHub.
 
 ### После установки
 
-1. Откройте **HasseTX9 ControlCenter** из меню приложений.
+1. Откройте **Hasee TX9 Control Center** из меню приложений.
 2. Нажмите **«Разрешить доступ»** (один раз, спросит пароль). Если модулей не было,
    эта же кнопка их соберёт — около минуты, окно покажет, что происходит.
 3. Готово. Подсветка и вентиляторы теперь ваши, без sudo.
 
 `sudo ./install.sh` делает шаг 2 сам, так что после него кнопка уже не нужна.
 
-Права выдаёт udev-правило `/etc/udev/rules.d/99-hassetx9-cc.rules` и одноразовый
-`hassetx9-cc-perms.service` (udev не может менять права в `/sys`, поэтому права
+Права выдаёт udev-правило `/etc/udev/rules.d/99-haseetx9-cc.rules` и одноразовый
+`haseetx9-cc-perms.service` (udev не может менять права в `/sys`, поэтому права
 выставляет сервис при загрузке).
 
 ## Linux: командная строка
@@ -125,24 +126,24 @@ packaging/build.sh deb rpm    # только нужные
 Приложение можно дергать из скриптов и горячих клавиш:
 
 ```sh
-hassetx9-controlcenter                 # окно
-hassetx9-controlcenter --fans          # окно сразу на вентиляторах
-hassetx9-controlcenter --off           # выключить подсветку
-hassetx9-controlcenter --on            # включить
-hassetx9-controlcenter --toggle        # переключить
-hassetx9-controlcenter --color '#7C4DFF'
-hassetx9-controlcenter --brightness 60
-hassetx9-controlcenter --mode rainbow  # static | rainbow | breathe
-hassetx9-controlcenter --daemon        # фоновый процесс (его запускает сервис)
-hassetx9-controlcenter --grant         # то же, что кнопка «Разрешить доступ», нужен root
-hassetx9-controlcenter --install-driver  # собрать модули из исходников в пакете (root, DKMS)
-hassetx9-controlcenter --driver-status   # есть ли уже клавиатура и /dev/tuxedo_io
+haseetx9-controlcenter                 # окно
+haseetx9-controlcenter --fans          # окно сразу на вентиляторах
+haseetx9-controlcenter --off           # выключить подсветку
+haseetx9-controlcenter --on            # включить
+haseetx9-controlcenter --toggle        # переключить
+haseetx9-controlcenter --color '#7C4DFF'
+haseetx9-controlcenter --brightness 60
+haseetx9-controlcenter --mode rainbow  # static | rainbow | breathe
+haseetx9-controlcenter --daemon        # фоновый процесс (его запускает сервис)
+haseetx9-controlcenter --grant         # то же, что кнопка «Разрешить доступ», нужен root
+haseetx9-controlcenter --install-driver  # собрать модули из исходников в пакете (root, DKMS)
+haseetx9-controlcenter --driver-status   # есть ли уже клавиатура и /dev/tuxedo_io
 ```
 
 Например, горячая клавиша в Hyprland:
 
 ```ini
-bind = $mainMod, F10, exec, hassetx9-controlcenter --toggle
+bind = $mainMod, F10, exec, haseetx9-controlcenter --toggle
 ```
 
 ## Linux: как это работает
@@ -165,8 +166,8 @@ bind = $mainMod, F10, exec, hassetx9-controlcenter --toggle
   не загрузятся вообще — подсветка и вентиляторы работать не будут, это ограничение ядра,
   а не приложения. Обычное `linux-cachyos` работает.
 - Не запускайте одновременно с другим демоном подсветки/вентиляторов: два процесса будут
-  перетягивать железо на себя. Для HasseTX9 ControlCenter держите
-  `hassetx9-controlcenter --daemon`, для старой оболочки — её собственные `rice-rgb` / `rice-fans`.
+  перетягивать железо на себя. Для Hasee TX9 Control Center держите
+  `haseetx9-controlcenter --daemon`, для старой оболочки — её собственные `rice-rgb` / `rice-fans`.
 - Flatpak не поддерживается: песочница не даёт доступ к `/dev/tuxedo_io` и `/sys`.
 
 ## Windows 10/11
@@ -175,7 +176,7 @@ bind = $mainMod, F10, exec, hassetx9-controlcenter --toggle
 железу. Вместо sysfs и `/dev/tuxedo_io` — ACPI `_DSM` через подписанный драйвер Insyde
 **AcpiBridge** (`ACPI\CLV0001`).
 
-1. Скачайте `HasseTX9ControlCenter.exe` из [последнего релиза](https://github.com/Duchkoff/HasseTX9-ControlCenter/releases/latest).
+1. Скачайте `HaseeTX9ControlCenter.exe` из [последнего релиза](https://github.com/Duchkoff/HaseeTX9-ControlCenter/releases/latest).
 2. Запустите от имени администратора: мосту AcpiBridge нужны права.
 3. SmartScreen → «Подробнее» → «Выполнить в любом случае».
 
@@ -196,16 +197,16 @@ builds for both systems.
 | ![Linux: fans](screenshots/en-fans.png) | ![Windows: fans](windows/screenshots/en-fans.png) |
 
 On Linux it is a standalone GTK4/libadwaita app for the keyboard backlight and the fans of
-Clevo/TUXEDO laptops. Colour wheel, eight quick colours, brightness, static/rainbow/breathe
+the **Hasee TX9** (Clevo/TUXEDO) laptop. Colour wheel, eight quick colours, brightness, static/rainbow/breathe
 effects, a draggable fan curve and per-fan auto/fixed speed. The accent of the window follows
 the colour you pick. The interface speaks Russian and English — switch it in **⋮ → Language**;
-the choice is saved. State lives in `~/.config/hassetx9-cc/state.json` and is kept applied by
+the choice is saved. State lives in `~/.config/haseetx9-cc/state.json` and is kept applied by
 a small systemd user service. One-time permission setup is a button in the window (it runs
 `pkexec` and installs a udev rule plus a oneshot service).
 
 The Windows 10/11 build uses PySide6 and looks the same. The hardware goes through Clevo's
 ACPI `_DSM` and the signed Insyde **AcpiBridge** driver instead of sysfs and `/dev/tuxedo_io`.
-Download `HasseTX9ControlCenter.exe` from the [latest release](https://github.com/Duchkoff/HasseTX9-ControlCenter/releases/latest)
+Download `HaseeTX9ControlCenter.exe` from the [latest release](https://github.com/Duchkoff/HaseeTX9-ControlCenter/releases/latest)
 and run it as administrator; SmartScreen → More info → Run anyway. The close button hides the
 window into the tray, where Show, Start with Windows, and Quit live. Rainbow and breathe keep
 glowing in the tray, and the fan curve keeps working; an autostarted instance still touches

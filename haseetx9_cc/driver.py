@@ -6,7 +6,7 @@ They are GPL-2.0 and are built against the running kernel, so a binary cannot
 be shipped: the sources travel with the app and DKMS builds them on install,
 then again after every kernel update.
 
-`driver/` in the checkout (or /usr/lib/hassetx9-cc/driver in an installed
+`driver/` in the checkout (or /usr/lib/haseetx9-cc/driver in an installed
 package) is the subset that a Clevo keyboard needs: the two firmware backends,
 the keyboard driver with the multicolour LEDs, the fan ioctl and the small
 compatibility check the keyboard driver links against.
@@ -16,7 +16,7 @@ import os
 import shutil
 import subprocess
 
-NAME = "hassetx9-drivers"
+NAME = "haseetx9-drivers"
 VERSION = "4.25.2"
 MODULES = ("clevo_acpi", "clevo_wmi", "tuxedo_keyboard", "tuxedo_io")
 SRC = "/usr/src/%s-%s" % (NAME, VERSION)
@@ -24,8 +24,8 @@ SRC = "/usr/src/%s-%s" % (NAME, VERSION)
 HERE = os.path.dirname(os.path.realpath(__file__))
 CANDIDATES = (
     os.path.join(HERE, "..", "driver"),                       # a checkout
-    "/usr/lib/hassetx9-cc/driver",                            # a package
-    os.path.join(HERE, "..", "..", "lib", "hassetx9-cc", "driver"),
+    "/usr/lib/haseetx9-cc/driver",                            # a package
+    os.path.join(HERE, "..", "..", "lib", "haseetx9-cc", "driver"),
 )
 
 

@@ -1,14 +1,14 @@
 """i18n: two languages, no gettext.
 
 The language is picked from the saved preference first, then from the system locale.
-The menu writes the preference to ~/.config/hassetx9-cc/state.json, so the choice
+The menu writes the preference to ~/.config/haseetx9-cc/state.json, so the choice
 survives restarts and is the same for the window and the daemon.
 """
 import json
 import os
 
 RU = {
-    "app.name": "HasseTX9 ControlCenter",
+    "app.name": "Hasee TX9 Control Center",
     "app.comment": "Подсветка клавиатуры и вентиляторы ноутбуков Clevo/TUXEDO",
     "page.keyboard": "Клавиатура",
     "page.fans": "Вентиляторы",
@@ -54,7 +54,7 @@ RU = {
     "setup.done": "Доступ настроен",
     "setup.failed": "Не удалось получить доступ",
     "setup.cancelled": "Запрос прав отменён",
-    "setup.manual": "Можно и вручную: sudo hassetx9-controlcenter --grant",
+    "setup.manual": "Можно и вручную: sudo haseetx9-controlcenter --grant",
     "app.about": "О программе",
     "app.quit": "Закрыть",
     "app.footer": "Подсветка и вентиляторы Clevo/TUXEDO · работает в любом окружении",
@@ -89,7 +89,7 @@ RU = {
 }
 
 EN = {
-    "app.name": "HasseTX9 ControlCenter",
+    "app.name": "Hasee TX9 Control Center",
     "app.comment": "Keyboard lighting and fans for Clevo/TUXEDO laptops",
     "page.keyboard": "Keyboard",
     "page.fans": "Fans",
@@ -135,7 +135,7 @@ EN = {
     "setup.done": "Access is set up",
     "setup.failed": "Could not get access",
     "setup.cancelled": "The request was cancelled",
-    "setup.manual": "Or by hand: sudo hassetx9-controlcenter --grant",
+    "setup.manual": "Or by hand: sudo haseetx9-controlcenter --grant",
     "app.about": "About",
     "app.quit": "Quit",
     "app.footer": "Keyboard lighting and fans for Clevo/TUXEDO · works in any desktop",
@@ -178,7 +178,7 @@ def _saved():
     global _preference
     if _preference is None:
         try:
-            with open(os.path.join(os.path.expanduser("~"), ".config", "hassetx9-cc",
+            with open(os.path.join(os.path.expanduser("~"), ".config", "haseetx9-cc",
                                    "state.json")) as f:
                 _preference = (json.load(f).get("lang") or "").strip()
         except Exception:

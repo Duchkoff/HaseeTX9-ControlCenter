@@ -1,4 +1,4 @@
-"""hassetx9-controlcenter: one command for the window, the daemon and the root setup."""
+"""haseetx9-controlcenter: one command for the window, the daemon and the root setup."""
 import os
 import json
 import sys
@@ -33,7 +33,7 @@ def _quick(args):
     if color:
         parsed = core.parse_color(color)
         if not parsed:
-            sys.stderr.write("hassetx9-controlcenter: %s is not a colour like #7C4DFF\n" % color)
+            sys.stderr.write("haseetx9-controlcenter: %s is not a colour like #7C4DFF\n" % color)
             return 2
         rgb["color"] = parsed
         rgb["mode"] = "static"
@@ -43,14 +43,14 @@ def _quick(args):
         try:
             rgb["brightness"] = max(0, min(100, int(round(float(level)))))
         except Exception:
-            sys.stderr.write("hassetx9-controlcenter: the brightness must be 0..100\n")
+            sys.stderr.write("haseetx9-controlcenter: the brightness must be 0..100\n")
             return 2
         rgb["on"] = rgb["brightness"] > 0
     mode = _value(args, "--mode")
     if mode:
         mode = core.norm_mode(mode)
         if not mode:
-            sys.stderr.write("hassetx9-controlcenter: the effect is static, rainbow or breathe\n")
+            sys.stderr.write("haseetx9-controlcenter: the effect is static, rainbow or breathe\n")
             return 2
         rgb["mode"] = mode
         rgb["on"] = True
@@ -71,7 +71,7 @@ def _quick(args):
         services.ensure_running()
     if "--quiet" not in args:
         if not ok:
-            sys.stderr.write("hassetx9-controlcenter: cannot write the backlight (%s)\n" % why)
+            sys.stderr.write("haseetx9-controlcenter: cannot write the backlight (%s)\n" % why)
             return 1
         print("off" if rgb["on"] is False else "%s %s %d%%" % (rgb["mode"], rgb["color"], rgb["brightness"]))
     return 0 if ok else 1
@@ -100,6 +100,10 @@ def main(argv=None):
     if "--daemon" in args:
         from . import daemon
         return daemon.run()
+    if "--migrate" in args:
+        from . import services
+        services.migrate_legacy()
+        return 0
     if "--install-service" in args:
         from . import services
         ok = services.install()
@@ -117,15 +121,15 @@ def main(argv=None):
     if "--help" in args or "-h" in args:
         print(__doc__)
         print(
-            "  hassetx9-controlcenter                 the window\n"
-            "  hassetx9-controlcenter --fans          the window, on the fan page\n"
-            "  hassetx9-controlcenter --daemon        the effect and the fan curve, no window\n"
-            "  hassetx9-controlcenter --grant         root setup: udev rule, access and the driver if it is missing\n"
-            "  hassetx9-controlcenter --install-driver root: build the bundled tuxedo modules with DKMS\n"
-            "  hassetx9-controlcenter --off / --on / --toggle\n"
-            "  hassetx9-controlcenter --color '#7C4DFF' --brightness 80 --mode static|rainbow|breathe\n"
-            "  hassetx9-controlcenter --install-service / --uninstall-service\n"
-            "  hassetx9-controlcenter --version\n"
+            "  haseetx9-controlcenter                 the window\n"
+            "  haseetx9-controlcenter --fans          the window, on the fan page\n"
+            "  haseetx9-controlcenter --daemon        the effect and the fan curve, no window\n"
+            "  haseetx9-controlcenter --grant         root setup: udev rule, access and the driver if it is missing\n"
+            "  haseetx9-controlcenter --install-driver root: build the bundled tuxedo modules with DKMS\n"
+            "  haseetx9-controlcenter --off / --on / --toggle\n"
+            "  haseetx9-controlcenter --color '#7C4DFF' --brightness 80 --mode static|rainbow|breathe\n"
+            "  haseetx9-controlcenter --install-service / --uninstall-service\n"
+            "  haseetx9-controlcenter --version\n"
         )
         return 0
 
@@ -134,7 +138,7 @@ def main(argv=None):
         return quick
 
     if not _need_display():
-        sys.stderr.write("hassetx9-controlcenter: no Wayland or X display\n")
+        sys.stderr.write("haseetx9-controlcenter: no Wayland or X display\n")
         return 1
 
     from .ui.window import App

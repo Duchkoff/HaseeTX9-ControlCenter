@@ -1,6 +1,6 @@
-# HasseTX9 ControlCenter для Windows 10/11
+# Hasee TX9 Control Center для Windows 10/11
 
-Это Windows-часть одного проекта HasseTX9 ControlCenter: окно, настройки и формат
+Это Windows-часть одного проекта Hasee TX9 Control Center: окно, настройки и формат
 `state.json` общие с Linux, отличается только слой доступа к железу.
 
 ## Как здесь устроено железо
@@ -54,8 +54,8 @@
 
 ## Скачать
 
-Готовый `HasseTX9ControlCenter.exe` (Windows 10/11, x64) лежит в общем релизе вместе
-с пакетами Linux — [Releases](https://github.com/Duchkoff/HasseTX9-ControlCenter/releases/latest).
+Готовый `HaseeTX9ControlCenter.exe` (Windows 10/11, x64) лежит в общем релизе вместе
+с пакетами Linux — [Releases](https://github.com/Duchkoff/HaseeTX9-ControlCenter/releases/latest).
 Ставить ничего не нужно. Сборка без подписи: SmartScreen → «Подробнее» → «Выполнить
 в любом случае», запуск от имени администратора — для доступа к драйверу ACPI.
 
@@ -84,10 +84,10 @@
   закрывает программу. Автозапуск с системой — там же, в меню значка. Скрытое окно
   продолжает крутить эффект и обновлять температуры вентиляторов.
 - Русский и английский, переключение в меню **⋮ → Язык** без перезапуска.
-- Настройки — `%APPDATA%\HasseTX9CC\state.json`, формат тот же, что на Linux.
+- Настройки — `%APPDATA%\HaseeTX9CC\state.json`, формат тот же, что на Linux.
 - `--probe` (скрытый режим) печатает JSON с ответами моста и сохраняет его на рабочий стол.
 - Сборка `.exe` — GitHub Actions (`.github/workflows/release.yml`), артефакт
-  `HasseTX9ControlCenter.exe`; на теге `v*` он прикладывается к общему релизу вместе
+  `HaseeTX9ControlCenter.exe`; на теге `v*` он прикладывается к общему релизу вместе
   с пакетами Linux.
 - Один `.exe` (~41 МБ), ставить ничего не нужно, рядом лежит только иконка в ресурсах.
 
@@ -98,10 +98,10 @@
 права. Для разбора протокола остался скрытый режим:
 
 ```powershell
-.\HasseTX9ControlCenter.exe --probe
+.\HaseeTX9ControlCenter.exe --probe
 ```
 
-Он только читает (`0x0C`, `0x0D`, `0x3D`) и кладёт `hassetx9-bridge.json` на
+Он только читает (`0x0C`, `0x0D`, `0x3D`) и кладёт `haseetx9-bridge.json` на
 рабочий стол. В обычном окне никакой диагностики нет.
 
 ## Запуск из исходников

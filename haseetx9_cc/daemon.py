@@ -1,7 +1,7 @@
 """daemon: keeps the keyboard effect and the fan curve applied without a window open.
 
-It reads ~/.config/hassetx9-cc/state.json every tick, so pressing a button in the window is enough: the
-file is rewritten and the next tick picks it up. Started by hassetx9-controlcenter.service (a systemd user unit
+It reads ~/.config/haseetx9-cc/state.json every tick, so pressing a button in the window is enough: the
+file is rewritten and the next tick picks it up. Started by haseetx9-controlcenter.service (a systemd user unit
 installed by install.sh), or by the window directly when systemd is not there.
 """
 import math

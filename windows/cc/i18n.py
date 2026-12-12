@@ -1,13 +1,13 @@
 """Two languages for the Windows build.
 
-The tables mirror hassetx9_cc/i18n.py and add the few strings that only make
+The tables mirror haseetx9_cc/i18n.py and add the few strings that only make
 sense here (the hardware layer is different on Windows).  The choice is saved in
 the "lang" key of state.json; "" means "follow the system".
 """
 import os
 
 RU = {
-    "app.name": "HasseTX9 ControlCenter",
+    "app.name": "Hasee TX9 Control Center",
     "app.comment": "Подсветка клавиатуры и вентиляторы ноутбуков Clevo/TUXEDO",
     "page.keyboard": "Клавиатура",
     "page.fans": "Вентиляторы",
@@ -63,7 +63,7 @@ RU = {
     "lang.ru": "Русский",
     "lang.en": "English",
     "lang.changed": "Язык переключён",
-    "tray.tooltip": "HasseTX9 ControlCenter — подсветка и вентиляторы",
+    "tray.tooltip": "Hasee TX9 Control Center — подсветка и вентиляторы",
     "tray.show": "Показать окно",
     "tray.autostart": "Запускать с системой",
     "tray.autostart_failed": "Не удалось изменить автозапуск. Попробуйте ещё раз.",
@@ -87,7 +87,7 @@ RU = {
 }
 
 EN = {
-    "app.name": "HasseTX9 ControlCenter",
+    "app.name": "Hasee TX9 Control Center",
     "app.comment": "Keyboard lighting and fans for Clevo/TUXEDO laptops",
     "page.keyboard": "Keyboard",
     "page.fans": "Fans",
@@ -143,7 +143,7 @@ EN = {
     "lang.ru": "Русский",
     "lang.en": "English",
     "lang.changed": "Language switched",
-    "tray.tooltip": "HasseTX9 ControlCenter — lighting and fans",
+    "tray.tooltip": "Hasee TX9 Control Center — lighting and fans",
     "tray.show": "Show window",
     "tray.autostart": "Start with Windows",
     "tray.autostart_failed": "Could not change autostart. Please try again.",

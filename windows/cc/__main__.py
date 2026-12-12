@@ -22,7 +22,7 @@ def main(argv=None):
             if sys.platform == "win32":
                 import ctypes
                 ctypes.windll.user32.MessageBoxW(
-                    None, "Saved:\n%s" % path, "HasseTX9 ControlCenter", 0x40)
+                    None, "Saved:\n%s" % path, "Hasee TX9 Control Center", 0x40)
         return 0
     from .ui import run
     return run([sys.argv[0]] + args)

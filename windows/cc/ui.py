@@ -1,6 +1,6 @@
 """The window of the Windows build: the same two pages as on Linux, in Qt.
 
-The layout follows hassetx9_cc/ui/window.py: a slim header with the page
+The layout follows haseetx9_cc/ui/window.py: a slim header with the page
 switcher, a big page title, a hero card with a keyboard that lights up, then
 the colour wheel and the effects side by side.  The fan page holds the curve
 and one tile per fan.  The wheel, the effects, the keyboard and the curve are
@@ -955,7 +955,7 @@ class Window(QWidget):
         self.setWindowTitle(APP_NAME)
         self.resize(1120, 900)
         self.setMinimumSize(900, 640)
-        icon = resource("icons", "png", "hassetx9-controlcenter-128.png")
+        icon = resource("icons", "png", "haseetx9-controlcenter-128.png")
         if os.path.exists(icon):
             self.setWindowIcon(QIcon(icon))
         root = QVBoxLayout(self)
@@ -1038,7 +1038,7 @@ class Window(QWidget):
         brand_row = QHBoxLayout(brand)
         brand_row.setContentsMargins(0, 0, 0, 0)
         brand_row.setSpacing(8)
-        icon_path = resource("icons", "png", "hassetx9-controlcenter-64.png")
+        icon_path = resource("icons", "png", "haseetx9-controlcenter-64.png")
         if os.path.exists(icon_path):
             image = QLabel()
             image.setPixmap(QIcon(icon_path).pixmap(20, 20))
@@ -1583,7 +1583,7 @@ class Window(QWidget):
     def _setup_tray(self):
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
-        icon = QIcon(resource("icons", "png", "hassetx9-controlcenter-128.png"))
+        icon = QIcon(resource("icons", "png", "haseetx9-controlcenter-128.png"))
         self._tray = QSystemTrayIcon(icon, self)
         self._tray.setToolTip(self.tr("tray.tooltip"))
         self._tray_menu = QMenu()
@@ -1809,7 +1809,7 @@ class Window(QWidget):
 
 def _single_instance():
     """One window per session: a second launch just brings the first one back."""
-    name = "HasseTX9ControlCenter-%s" % (os.environ.get("USERNAME")
+    name = "HaseeTX9ControlCenter-%s" % (os.environ.get("USERNAME")
                                          or os.environ.get("USER") or "user")
     socket = QLocalSocket()
     socket.connectToServer(name)
@@ -1837,18 +1837,19 @@ def _serve(server, window):
 
 def run(argv=None):
     argv = list(argv or sys.argv)
+    startup.migrate_legacy()
     app = QApplication(argv)
     app.setApplicationName(APP_NAME)
-    app.setOrganizationName("HasseTX9")
+    app.setOrganizationName("HaseeTX9")
     app.setQuitOnLastWindowClosed(False)   # closing the window keeps the tray alive
     if sys.platform == "win32":
         try:
             import ctypes
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
-                "HasseTX9.ControlCenter")
+                "HaseeTX9.ControlCenter")
         except Exception:
             pass
-    icon = resource("icons", "png", "hassetx9-controlcenter-128.png")
+    icon = resource("icons", "png", "haseetx9-controlcenter-128.png")
     if os.path.exists(icon):
         app.setWindowIcon(QIcon(icon))
     owner = _single_instance()

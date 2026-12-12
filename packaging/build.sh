@@ -30,7 +30,7 @@ fi
 VERSION="$(python3 - "$APP" <<'EOF'
 import sys, os
 sys.path.insert(0, sys.argv[1])
-from hassetx9_cc import __version__
+from haseetx9_cc import __version__
 print(__version__, end="")
 EOF
 )"
@@ -42,7 +42,7 @@ case "$ARCH" in
 esac
 
 cd "$APP"
-find hassetx9_cc -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+find haseetx9_cc -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
 mkdir -p "$DIST"
 targets=("$@")
 [ ${#targets[@]} -eq 0 ] && targets=(deb rpm archlinux apk)
@@ -50,19 +50,19 @@ targets=("$@")
 for kind in "${targets[@]}"; do
   case "$kind" in
     deb)
-      out="$DIST/hassetx9-controlcenter_${VERSION}_${DEB_ARCH}.deb"
+      out="$DIST/haseetx9-controlcenter_${VERSION}_${DEB_ARCH}.deb"
       say "deb  → $out"
       "$NFPM" package -f "$HERE/nfpm.yaml" -p deb -t "$out" ;;
     rpm)
-      out="$DIST/hassetx9-controlcenter-${VERSION}-1.${RPM_ARCH}.rpm"
+      out="$DIST/haseetx9-controlcenter-${VERSION}-1.${RPM_ARCH}.rpm"
       say "rpm  → $out"
       "$NFPM" package -f "$HERE/nfpm.yaml" -p rpm -t "$out" ;;
     archlinux)
-      out="$DIST/hassetx9-controlcenter-${VERSION}-1-${ARCH}.pkg.tar.zst"
+      out="$DIST/haseetx9-controlcenter-${VERSION}-1-${ARCH}.pkg.tar.zst"
       say "arch → $out"
       "$NFPM" package -f "$HERE/nfpm.yaml" -p archlinux -t "$out" ;;
     apk)
-      out="$DIST/hassetx9-controlcenter-${VERSION}-${ARCH}.apk"
+      out="$DIST/haseetx9-controlcenter-${VERSION}-${ARCH}.apk"
       say "apk  → $out"
       "$NFPM" package -f "$HERE/nfpm.yaml" -p apk -t "$out" ;;
     *)

@@ -34,7 +34,7 @@ jobs:
           # explicitly makes the build independent of that probe.
           $plugins = python -c "import PySide6, os; print(os.path.join(os.path.dirname(PySide6.__file__), 'plugins'))"
           pyinstaller --noconfirm --clean --onefile --windowed `
-            --name HasseTX9ControlCenter `
+            --name HaseeTX9ControlCenter `
             --icon windows/icon.ico `
             --paths windows `
             --add-data "icons;icons" `
@@ -47,7 +47,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: dist/HasseTX9ControlCenter.exe
+          path: dist/HaseeTX9ControlCenter.exe
 
   linux:
     runs-on: ubuntu-latest
@@ -86,18 +86,20 @@ jobs:
           sha256sum * > SHA256SUMS.txt
           cd ..
           cat > release-body.md <<'EOF'
-          Одна программа и один релиз для Linux и Windows.
+          **Hasee TX9 Control Center** — подсветка клавиатуры, эффекты и вентиляторы ноутбука
+          **Hasee TX9** (Clevo/TUXEDO) на Linux и Windows. Одна программа и один релиз для
+          обеих систем.
 
-          Что нового — в [CHANGELOG.md](https://github.com/Duchkoff/HasseTX9-ControlCenter/blob/main/CHANGELOG.md).
+          Что нового — в [CHANGELOG.md](https://github.com/Duchkoff/HaseeTX9-ControlCenter/blob/main/CHANGELOG.md).
 
           ## Windows 10/11
 
-          `HasseTX9ControlCenter.exe` — запустить от имени администратора: мосту AcpiBridge
+          `HaseeTX9ControlCenter.exe` — запустить от имени администратора: мосту AcpiBridge
           нужны права. SmartScreen → «Подробнее» → «Выполнить в любом случае».
 
           Подсветка, яркость, «Радуга» и «Дыхание», кривая и скорость вентиляторов. Крестик
           скрывает окно в трей, анимация там продолжается; в меню значка — показать окно,
-          «Запускать с системой» и выход. Настройки живут в `%APPDATA%\HasseTX9CC\state.json`.
+          «Запускать с системой» и выход. Настройки живут в `%APPDATA%\HaseeTX9CC\state.json`.
 
           ## Linux
 
@@ -115,5 +117,5 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
-          name: HasseTX9 ControlCenter ${{ github.ref_name }}
+          name: Hasee TX9 Control Center ${{ github.ref_name }}
           body_path: release-body.md

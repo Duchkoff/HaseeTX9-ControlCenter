@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# HasseTX9 ControlCenter installer — one command, no manual dependencies.
+# Hasee TX9 Control Center installer — one command, no manual dependencies.
 #
 #   sudo ./install.sh              everything: GTK4/libadwaita, the kernel modules
 #                                  (built with DKMS), the app, the access rule, the service
@@ -13,10 +13,15 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
-EXE_NAME="hassetx9-controlcenter"
-APP_ID="dev.hassetx9.ControlCenter"
-DRIVER_NAME="hassetx9-drivers"
+EXE_NAME="haseetx9-controlcenter"
+APP_ID="dev.haseetx9.ControlCenter"
+DRIVER_NAME="haseetx9-drivers"
 DRIVER_VERSION="4.25.2"
+# names of the build with the old spelling (Hasse -> Hasee), removed on install
+OLD_EXE_NAME="hassetx9-controlcenter"
+OLD_APP_ID="dev.hassetx9.ControlCenter"
+OLD_LIB="hassetx9-cc"
+OLD_DRIVER_NAME="hassetx9-drivers"
 
 say()  { printf '\033[1;35m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m !!\033[0m %s\n' "$*" >&2; }
@@ -128,26 +133,45 @@ build_packages() {           # dkms + compiler + headers
 }
 
 # ---------- the app itself ----------
+remove_old_files() {
+  local prefix="$1" icons="$prefix/share/icons/hicolor" size
+  rm -f "$prefix/bin/$OLD_EXE_NAME"
+  rm -f "$prefix/share/applications/$OLD_APP_ID.desktop"
+  rm -f "$prefix/lib/systemd/user/$OLD_EXE_NAME.service"
+  rm -rf "$prefix/lib/$OLD_LIB"
+  rm -f "$icons/scalable/apps/$OLD_EXE_NAME.svg"
+  for size in 48 64 128 256 512; do
+    rm -f "$icons/${size}x${size}/apps/$OLD_EXE_NAME.png"
+  done
+  if [ "$prefix" = "/usr" ]; then
+    rm -f "/etc/udev/rules.d/99-$OLD_LIB.rules" "/etc/modules-load.d/$OLD_LIB.conf"
+    rm -rf "/usr/local/lib/$OLD_LIB"
+    rm -f "/etc/systemd/system/${OLD_LIB}-perms.service"
+    systemctl disable --now "${OLD_LIB}-perms.service" >/dev/null 2>&1 || true
+  fi
+}
+
 install_files() {
   local prefix="$1" bin lib apps icons unit png
-  bin="$prefix/bin"; lib="$prefix/lib/hassetx9-cc"; apps="$prefix/share/applications"
+  bin="$prefix/bin"; lib="$prefix/lib/haseetx9-cc"; apps="$prefix/share/applications"
   icons="$prefix/share/icons/hicolor"; unit="$prefix/lib/systemd/user"
+  remove_old_files "$prefix"
   say "Copying the app to $lib"
   mkdir -p "$bin" "$apps" "$icons/scalable/apps" "$unit"
-  rm -rf "$lib/hassetx9_cc"
+  rm -rf "$lib/haseetx9_cc"
   mkdir -p "$lib"
-  cp -a "$ROOT/hassetx9_cc" "$lib/"
+  cp -a "$ROOT/haseetx9_cc" "$lib/"
   [ -d "$ROOT/driver" ] && cp -a "$ROOT/driver" "$lib/"
   install -m 644 "$ROOT/README.md" "$lib/README.md"
   [ -f "$ROOT/LICENSE" ] && install -m 644 "$ROOT/LICENSE" "$lib/LICENSE"
   install -m 755 "$ROOT/$EXE_NAME" "$bin/$EXE_NAME"
   install -m 644 "$ROOT/$APP_ID.desktop" "$apps/$APP_ID.desktop"
-  install -m 644 "$ROOT/icons/hassetx9-controlcenter.svg" "$icons/scalable/apps/hassetx9-controlcenter.svg"
-  for png in "$ROOT"/icons/png/hassetx9-controlcenter-*.png; do
+  install -m 644 "$ROOT/icons/haseetx9-controlcenter.svg" "$icons/scalable/apps/haseetx9-controlcenter.svg"
+  for png in "$ROOT"/icons/png/haseetx9-controlcenter-*.png; do
     [ -f "$png" ] || continue
     local size; size="$(basename "$png" | sed 's/.*-\([0-9]*\)\.png/\1/')"
     mkdir -p "$icons/${size}x${size}/apps"
-    install -m 644 "$png" "$icons/${size}x${size}/apps/hassetx9-controlcenter.png"
+    install -m 644 "$png" "$icons/${size}x${size}/apps/haseetx9-controlcenter.png"
   done
   if [ "$prefix" = "/usr" ]; then
     install -m 644 "$ROOT/$EXE_NAME.service" "$unit/$EXE_NAME.service"
@@ -161,6 +185,12 @@ user_service_start() {        # after sudo: enable the unit in the caller's sess
   [ -n "$uid" ] && [ -n "$user" ] || return 0
   sudo -u "$user" env XDG_RUNTIME_DIR="/run/user/$uid" \
        DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+       systemctl --user disable --now "$OLD_EXE_NAME.service" >/dev/null 2>&1 || true
+  sudo -u "$user" env XDG_RUNTIME_DIR="/run/user/$uid" \
+       DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+       /usr/bin/$EXE_NAME --migrate >/dev/null 2>&1 || true
+  sudo -u "$user" env XDG_RUNTIME_DIR="/run/user/$uid" \
+       DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
        systemctl --user enable --now "$EXE_NAME.service" >/dev/null 2>&1 || true
 }
 
@@ -171,29 +201,31 @@ driver_state() {              # "ok" or "missing"
 # ---------- the modes ----------
 uninstall() {
   local prefix="$1"
-  say "Removing HasseTX9 ControlCenter from $prefix"
+  say "Removing Hasee TX9 Control Center from $prefix"
   if [ -x "$prefix/bin/$EXE_NAME" ] && [ "$prefix" != "/usr" ]; then
     "$prefix/bin/$EXE_NAME" --uninstall-service >/dev/null 2>&1 || true
   fi
   [ "$prefix" = "/usr" ] && systemctl --user disable --now "$EXE_NAME.service" >/dev/null 2>&1 || true
   rm -f "$prefix/bin/$EXE_NAME" "$prefix/share/applications/$APP_ID.desktop"
   rm -f "$prefix/lib/systemd/user/$EXE_NAME.service"
-  rm -rf "$prefix/lib/hassetx9-cc"
+  rm -rf "$prefix/lib/haseetx9-cc"
   local icons="$prefix/share/icons/hicolor"
-  rm -f "$icons/scalable/apps/hassetx9-controlcenter.svg"
+  rm -f "$icons/scalable/apps/haseetx9-controlcenter.svg"
   local size
   for size in 48 64 128 256 512; do
-    rm -f "$icons/${size}x${size}/apps/hassetx9-controlcenter.png"
+    rm -f "$icons/${size}x${size}/apps/haseetx9-controlcenter.png"
   done
+  remove_old_files "$prefix"
   update-desktop-database "$prefix/share/applications" >/dev/null 2>&1 || true
   gtk-update-icon-cache -f -t "$icons" >/dev/null 2>&1 || true
   if [ "$PURGE" = 1 ]; then
     say "Removing the kernel modules and the access rule"
     dkms remove -m "$DRIVER_NAME" -v "$DRIVER_VERSION" --all >/dev/null 2>&1 || true
-    rm -rf "/usr/src/$DRIVER_NAME-$DRIVER_VERSION"
-    rm -f /etc/udev/rules.d/99-hassetx9-cc.rules /etc/modules-load.d/hassetx9-cc.conf
-    rm -f /usr/local/lib/hassetx9-cc/perms.sh /etc/systemd/system/hassetx9-cc-perms.service
-    systemctl disable --now hassetx9-cc-perms.service >/dev/null 2>&1 || true
+    dkms remove -m "$OLD_DRIVER_NAME" -v "$DRIVER_VERSION" --all >/dev/null 2>&1 || true
+    rm -rf "/usr/src/$DRIVER_NAME-$DRIVER_VERSION" "/usr/src/$OLD_DRIVER_NAME-$DRIVER_VERSION"
+    rm -f /etc/udev/rules.d/99-haseetx9-cc.rules /etc/modules-load.d/haseetx9-cc.conf
+    rm -f /usr/local/lib/haseetx9-cc/perms.sh /etc/systemd/system/haseetx9-cc-perms.service
+    systemctl disable --now haseetx9-cc-perms.service >/dev/null 2>&1 || true
     systemctl daemon-reload >/dev/null 2>&1 || true
     udevadm control --reload-rules >/dev/null 2>&1 || true
   else
@@ -277,7 +309,7 @@ system_install() {
   [ "$(driver_state /usr)" = ok ] || \
     warn "The keyboard/fan devices did not appear. Check 'dmesg | tail' or install tuxedo-drivers for your kernel."
 
-  say "Installed. Start it from the menu (HasseTX9 ControlCenter) or with $EXE_NAME."
+  say "Installed. Start it from the menu (Hasee TX9 Control Center) or with $EXE_NAME."
 }
 
 case "$MODE" in

@@ -1,11 +1,11 @@
-"""core: the keyboard backlight and the state file of HasseTX9 ControlCenter.
+"""core: the keyboard backlight and the state file of Hasee TX9 Control Center.
 
 The keyboard is a Clevo/TUXEDO one, driven by the tuxedo-drivers kernel modules: the LEDs show up as
 /sys/class/leds/*kbd_backlight* with multi_intensity (red green blue). A one-zone keyboard (most of them)
 has no effect engine, so rainbow and breathe are painted here. A three-zone one also has
 /sys/devices/platform/tuxedo_keyboard/kbd_backlight_mode, and the firmware does the effects.
 
-Everything the window changes goes to ~/.config/hassetx9-cc/state.json; the small daemon reads that file,
+Everything the window changes goes to ~/.config/haseetx9-cc/state.json; the small daemon reads that file,
 so the keyboard keeps its effect and the fans keep the curve even when the window is closed.
 """
 import glob
@@ -13,12 +13,36 @@ import json
 import math
 import os
 import re
+import shutil
 import time
 
 HOME = os.path.expanduser("~")
-CONF_DIR = os.path.join(HOME, ".config", "hassetx9-cc")
+CONF_DIR = os.path.join(HOME, ".config", "haseetx9-cc")
 STATE = os.path.join(CONF_DIR, "state.json")
-CACHE = os.path.join(HOME, ".cache", "hassetx9-cc")
+CACHE = os.path.join(HOME, ".cache", "haseetx9-cc")
+# the folder used before the spelling fix (Hasse -> Hasee)
+LEGACY_CONF_DIR = os.path.join(HOME, ".config", "hassetx9-cc")
+LEGACY_CACHE = os.path.join(HOME, ".cache", "hassetx9-cc")
+
+
+def _migrate_dirs():
+    """keep the settings of an older build: copy the state over once"""
+    if os.path.isdir(LEGACY_CONF_DIR) and not os.path.exists(STATE):
+        try:
+            os.makedirs(CONF_DIR, exist_ok=True)
+            shutil.copytree(LEGACY_CONF_DIR, CONF_DIR, dirs_exist_ok=True)
+        except Exception:
+            pass
+    if os.path.isdir(LEGACY_CACHE) and not os.path.isdir(CACHE):
+        try:
+            shutil.copytree(LEGACY_CACHE, CACHE, dirs_exist_ok=True)
+            # the pid of the old daemon is not ours
+            os.remove(os.path.join(CACHE, "daemon.pid"))
+        except Exception:
+            pass
+
+
+_migrate_dirs()
 MODE_FILE = "/sys/devices/platform/tuxedo_keyboard/kbd_backlight_mode"
 
 # what the window offers: key, English label. The Russian labels live in the UI.

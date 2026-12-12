@@ -8,7 +8,37 @@ import os
 import sys
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-VALUE_NAME = "HasseTX9ControlCenter"
+VALUE_NAME = "HaseeTX9ControlCenter"
+LEGACY_VALUE_NAME = "HasseTX9ControlCenter"   # the build with the old spelling
+
+
+def _delete(key, name):
+    try:
+        import winreg
+        winreg.DeleteValue(key, name)
+    except OSError:
+        pass
+
+
+def migrate_legacy():
+    """Keep the autostart of the old build: rewrite it to this exe, drop the old value."""
+    if os.name != "nt" or not getattr(sys, "frozen", False):
+        return
+    try:
+        import winreg
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+            try:
+                old, _ = winreg.QueryValueEx(key, LEGACY_VALUE_NAME)
+            except OSError:
+                return
+            try:
+                winreg.QueryValueEx(key, VALUE_NAME)
+            except OSError:
+                if old:
+                    winreg.SetValueEx(key, VALUE_NAME, 0, winreg.REG_SZ, command())
+            _delete(key, LEGACY_VALUE_NAME)
+    except OSError:
+        pass
 
 
 def command():
@@ -46,10 +76,11 @@ def set_enabled(on):
             if on:
                 winreg.SetValueEx(key, VALUE_NAME, 0, winreg.REG_SZ, command())
             else:
-                try:
-                    winreg.DeleteValue(key, VALUE_NAME)
-                except OSError:
-                    pass
+                for name in (VALUE_NAME, LEGACY_VALUE_NAME):
+                    try:
+                        winreg.DeleteValue(key, name)
+                    except OSError:
+                        pass
         return True
     except OSError:
         return False

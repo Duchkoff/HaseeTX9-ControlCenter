@@ -1,8 +1,24 @@
 # Изменения
 
-Все версии — в [Releases](https://github.com/Duchkoff/HasseTX9-ControlCenter/releases).
-Начиная с 1.3.0 Linux-пакеты и `HasseTX9ControlCenter.exe` для Windows выходят одним
+Все версии — в [Releases](https://github.com/Duchkoff/HaseeTX9-ControlCenter/releases).
+Начиная с 1.3.0 Linux-пакеты и `HaseeTX9ControlCenter.exe` для Windows выходят одним
 релизом.
+
+## 1.5.0 — 12.12.2026
+
+- **Проект переименован: Hasse → Hasee.** Правильное название ноутбука — **Hasee TX9**,
+  поэтому приложение теперь везде называется **Hasee TX9 Control Center** (с пробелом
+  в «Control Center»): в окне, трее, меню приложений, README и релизах.
+- Новые имена файлов: `HaseeTX9ControlCenter.exe`, пакет и команда
+  `haseetx9-controlcenter`, модуль `haseetx9_cc`, app id `dev.haseetx9.ControlCenter`.
+  Пакеты `deb`/`rpm`/`apk`/Arch заменяют старый `hassetx9-controlcenter` при обновлении.
+- **Настройки переезжают сами:** Linux берёт `~/.config/hassetx9-cc/state.json`, Windows —
+  `%APPDATA%\HasseTX9CC\state.json`, и копирует их в новые папки при первом запуске.
+  Старый автозапуск и фоновая служба отключаются и удаляются.
+- Старые udev-правило и сервис доступа (`hassetx9-cc`) удаляются при следующем
+  «Разрешить доступ» или установке.
+- Поиск: в описании и ключевых словах теперь есть «Hasee TX9» и «Hasee TX9 Control
+  Center», так что программу проще найти.
 
 ## 1.4.1 — 12.12.2026
 
@@ -26,7 +42,7 @@
   скрытии окна: цвет уходит на клавиатуру, пока приложение работает. Температуры
   вентиляторов тоже продолжают обновляться.
 - **Автозапуск на Linux** — пункт в меню значка; пишет обычный
-  `~/.config/autostart/hassetx9-controlcenter.desktop` с `--minimized`. При запуске с
+  `~/.config/autostart/haseetx9-controlcenter.desktop` с `--minimized`. При запуске с
   `--minimized` окно не показывается, если трей доступен.
 - Один релиз и один `release.yml`: на теге `v*` GitHub Actions собирает `.exe` и пакеты
   Linux (`.deb`, `.rpm`, `.apk`, Arch) и публикует их вместе с контрольными суммами.

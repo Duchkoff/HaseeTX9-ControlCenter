@@ -2,7 +2,7 @@
 
 Same shape as the Linux one, so a state.json can be copied between the two:
 "rgb" with the colour, the brightness and the effect, "fans" with the curve and
-the per-fan mode, and "lang".  On Windows it lives in %APPDATA%\\HasseTX9CC.
+the per-fan mode, and "lang".  On Windows it lives in %APPDATA%\\HaseeTX9CC.
 """
 import json
 import os
@@ -13,11 +13,21 @@ DEFAULT_CURVE = [[35, 0], [45, 25], [55, 35], [65, 50], [75, 65], [85, 82], [95,
 
 def state_dir():
     base = os.environ.get("APPDATA") or os.path.expanduser("~")
+    return os.path.join(base, "HaseeTX9CC")
+
+
+def legacy_state_dir():
+    """where the build with the old spelling kept its state"""
+    base = os.environ.get("APPDATA") or os.path.expanduser("~")
     return os.path.join(base, "HasseTX9CC")
 
 
 def state_path():
     return os.path.join(state_dir(), "state.json")
+
+
+def legacy_state_path():
+    return os.path.join(legacy_state_dir(), "state.json")
 
 
 def default_state():
@@ -44,6 +54,13 @@ def load_state():
     try:
         with open(state_path()) as f:
             return _merge(default_state(), json.load(f))
+    except Exception:
+        pass
+    try:                                # settings of the build with the old spelling
+        with open(legacy_state_path()) as f:
+            state = _merge(default_state(), json.load(f))
+        save_state(state)
+        return state
     except Exception:
         return default_state()
 

@@ -1154,11 +1154,11 @@ class MainWindow(Gtk.ApplicationWindow):
     def _about(self, *_):
         about = Adw.AboutWindow()
         about.set_application_name(tr("app.name"))
-        about.set_application_icon("hassetx9-controlcenter")
-        about.set_version(__import__("hassetx9_cc").__version__)
-        about.set_developer_name("HasseTX9")
+        about.set_application_icon("haseetx9-controlcenter")
+        about.set_version(__import__("haseetx9_cc").__version__)
+        about.set_developer_name("HaseeTX9")
         about.set_comments(tr("app.comment"))
-        about.set_website("https://github.com/Duchkoff/HasseTX9-ControlCenter")
+        about.set_website("https://github.com/Duchkoff/HaseeTX9-ControlCenter")
         about.set_license_type(Gtk.License.MIT_X11)
         about.set_transient_for(self)
         about.present()
@@ -1199,7 +1199,7 @@ class MainWindow(Gtk.ApplicationWindow):
 
 class App(Adw.Application):
     def __init__(self, page="keyboard", minimized=False):
-        super().__init__(application_id="dev.hassetx9.ControlCenter",
+        super().__init__(application_id="dev.haseetx9.ControlCenter",
                          flags=Gio.ApplicationFlags.NON_UNIQUE if "--standalone" in os.sys.argv
                          else Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.page = page

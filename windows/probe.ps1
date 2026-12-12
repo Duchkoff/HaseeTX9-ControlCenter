@@ -1,4 +1,4 @@
-# HasseTX9 ControlCenter — Windows probe
+# Hasee TX9 Control Center — Windows probe
 #
 # Run this once in Windows (PowerShell, no administrator is needed for the
 # read-only parts). It writes a JSON file to the Desktop and prints its path.
@@ -232,7 +232,7 @@ $desktop = [Environment]::GetFolderPath("Desktop")
 $paths = @()
 foreach ($dir in @($desktop, (Get-Location).Path)) {
     if (-not $dir) { continue }
-    $path = Join-Path $dir "hassetx9-probe.json"
+    $path = Join-Path $dir "haseetx9-probe.json"
     try {
         [System.IO.File]::WriteAllText($path, $json, (New-Object System.Text.UTF8Encoding($false)))
         $paths += $path

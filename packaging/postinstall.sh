@@ -8,8 +8,8 @@ if [ -e /dev/tuxedo_io ]; then
     exit 0
 fi
 if ! command -v dkms >/dev/null 2>&1; then
-    echo "hassetx9-controlcenter: DKMS is not installed, the keyboard/fan modules were not built."
+    echo "haseetx9-controlcenter: DKMS is not installed, the keyboard/fan modules were not built."
     exit 0
 fi
-/usr/bin/hassetx9-controlcenter --install-driver || true
+/usr/bin/haseetx9-controlcenter --install-driver || true
 exit 0

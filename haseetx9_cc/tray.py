@@ -132,10 +132,10 @@ _NODE = """
 def _icon_base():
     here = os.path.dirname(os.path.abspath(__file__))
     return [
-        (os.path.join(here, "..", "icons", "png"), "hassetx9-controlcenter-%d.png"),
-        (os.path.join("/usr/share/icons/hicolor/64x64/apps"), "hassetx9-controlcenter.png"),
-        (os.path.join("/usr/share/icons/hicolor/128x128/apps"), "hassetx9-controlcenter.png"),
-        (os.path.join(here, "..", "icons"), "hassetx9-controlcenter.svg"),
+        (os.path.join(here, "..", "icons", "png"), "haseetx9-controlcenter-%d.png"),
+        (os.path.join("/usr/share/icons/hicolor/64x64/apps"), "haseetx9-controlcenter.png"),
+        (os.path.join("/usr/share/icons/hicolor/128x128/apps"), "haseetx9-controlcenter.png"),
+        (os.path.join(here, "..", "icons"), "haseetx9-controlcenter.svg"),
     ]
 
 
@@ -258,15 +258,15 @@ class Tray:
     def _item_props(self):
         return {
             "Category": GLib.Variant("s", "ApplicationStatus"),
-            "Id": GLib.Variant("s", "hassetx9-controlcenter"),
+            "Id": GLib.Variant("s", "haseetx9-controlcenter"),
             "Title": GLib.Variant("s", self._text(self._title)),
             "Status": GLib.Variant("s", "Active"),
-            "IconName": GLib.Variant("s", "hassetx9-controlcenter"),
+            "IconName": GLib.Variant("s", "haseetx9-controlcenter"),
             "IconPixmap": GLib.Variant("a(iiay)", self._pixmaps),
             "Menu": GLib.Variant("o", MENU_PATH),
             "ItemIsMenu": GLib.Variant("b", False),
             "ToolTip": GLib.Variant("(sa(iiay)ss)",
-                                    ("hassetx9-controlcenter", self._pixmaps,
+                                    ("haseetx9-controlcenter", self._pixmaps,
                                      self._text(self._title),
                                      self._text(self._subtitle))),
         }
