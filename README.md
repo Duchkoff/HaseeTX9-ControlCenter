@@ -1,4 +1,4 @@
-# HasseTX9 ControlCenter
+# HaseeTX9 ControlCenter
 
 Подсветка клавиатуры и вентиляторы Clevo / TUXEDO — одна программа для Linux и Windows.
 Одно окно, одни настройки, один релиз на обе системы.
