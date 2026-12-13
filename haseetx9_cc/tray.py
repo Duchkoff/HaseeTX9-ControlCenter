@@ -316,7 +316,10 @@ class Tray:
             for child_id in (_ID_SHOW, _ID_SEP1, _ID_AUTOSTART, _ID_SEP2, _ID_QUIT):
                 child = self._layout(child_id, depth - 1)
                 if child is not None:
-                    children.append(GLib.Variant("v", child))
+                    # an `av` element is a variant already: wrapping it in a
+                    # second variant makes hosts see "variant inside variant"
+                    # and draw empty rows with a submenu arrow
+                    children.append(child)
         return GLib.Variant("(ia{sv}av)", (parent_id, props, children))
 
     def _bump(self):
@@ -374,7 +377,9 @@ class Tray:
             wanted = ids or [0, _ID_SHOW, _ID_SEP1, _ID_AUTOSTART, _ID_SEP2, _ID_QUIT]
             rows = []
             for item_id in wanted:
-                props = self._item(item_id) if item_id else self._item(_ID_SHOW)
+                # the root (id 0) has no label of its own; before, it
+                # borrowed the first entry's and hosts drew a phantom item
+                props = {} if item_id == 0 else self._item(item_id)
                 if props is not None:
                     rows.append((item_id, props))
             invocation.return_value(GLib.Variant("(a(ia{sv}))", (rows,)))
