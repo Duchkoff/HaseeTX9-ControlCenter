@@ -1217,7 +1217,7 @@ class PowerPage(Gtk.ScrolledWindow):
         # the range follows the card: the 3070 Laptop tops out at 2100 MHz, so
         # a fixed list of caps cut it below what it can actually do
         top = int(((self._gpu or {}).get("max") or 1800) // 50 * 50)
-        low = min(900, max(400, top - 400))
+        low = min(400, top - 100)
         self.gpu_low, self.gpu_top = low, top
 
         line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
@@ -1507,9 +1507,9 @@ class MainWindow(Gtk.ApplicationWindow):
         self.header.set_title_widget(self.tabs)
         menu = Gio.Menu()
         langs = Gio.Menu()
-        langs.append(tr("lang.system"), "app.lang('')")
-        langs.append(tr("lang.ru"), "app.lang('ru')")
-        langs.append(tr("lang.en"), "app.lang('en')")
+        langs.append(tr("lang.system"), "win.lang('')")
+        langs.append(tr("lang.ru"), "win.lang('ru')")
+        langs.append(tr("lang.en"), "win.lang('en')")
         menu.append_submenu(tr("lang.menu"), langs)
         menu.append(tr("win.about"), "win.about")
         menu.append(tr("win.quit"), "win.quit")

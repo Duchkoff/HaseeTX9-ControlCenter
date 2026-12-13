@@ -1414,7 +1414,7 @@ class Window(QWidget):
         # the range follows the card instead of a fixed list
         self._gpu = gpu_info()
         top = int(((self._gpu or {}).get("max") or 1800) // 50 * 50)
-        low = min(900, max(400, top - 400))
+        low = min(400, top - 100)
         self.gpu_top, self.gpu_low = top, low
         self._syncing_gpu = True
         self.gpu_scale = QSlider(Qt.Horizontal)
