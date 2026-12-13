@@ -65,6 +65,9 @@ def default_state():
         "rgb": {"on": True, "brightness": 80, "color": DEFAULT_COLOR, "mode": "static"},
         "fans": {"enabled": True, "curve": [list(p) for p in DEFAULT_CURVE],
                  "fans": [{"auto": True, "speed": 45} for _ in range(3)]},
+        # the firmware power profile and the NVIDIA clock cap (0 = no cap);
+        # "chosen" means the user picked a mode, so start-up may apply it
+        "power": {"profile": 3, "gpu_max": 0, "chosen": False},
     }
 
 
@@ -137,6 +140,23 @@ def load_state():
             sp = 45
         out.append({"auto": f.get("auto") is not False, "speed": sp})
     fans["fans"] = out
+    pw = st.get("power")
+    if not isinstance(pw, dict):
+        pw = {}
+        st["power"] = pw
+    try:
+        pw["profile"] = int(pw.get("profile", 3))
+    except Exception:
+        pw["profile"] = 3
+    if pw["profile"] not in (0, 1, 2, 3):
+        pw["profile"] = 3
+    try:
+        pw["gpu_max"] = int(pw.get("gpu_max", 0))
+    except Exception:
+        pw["gpu_max"] = 0
+    if pw["gpu_max"] not in (0, 900, 1200, 1500, 1800):
+        pw["gpu_max"] = 0
+    pw["chosen"] = pw.get("chosen") is True
     return st
 
 

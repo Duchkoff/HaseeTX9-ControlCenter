@@ -1,9 +1,10 @@
-"""The window of the Windows build: the same two pages as on Linux, in Qt.
+"""The window of the Windows build: the same three pages as on Linux, in Qt.
 
 The layout follows haseetx9_cc/ui/window.py: a slim header with the page
 switcher, a big page title, a hero card with a keyboard that lights up, then
 the colour wheel and the effects side by side.  The fan page holds the curve
-and one tile per fan.  The wheel, the effects, the keyboard and the curve are
+and one tile per fan; the modes page holds the firmware power profiles and the
+graphics clock cap.  The wheel, the effects, the keyboard and the curve are
 painted with QPainter, so the app keeps the same look with no Qt theme at all.
 """
 from __future__ import annotations
@@ -26,7 +27,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QDialog, QFrame,
                                QVBoxLayout, QWidget)
 
 from . import APP_NAME, __version__, startup
-from .hw import Hardware, HardwareError
+from .hw import Hardware, HardwareError, gpu_info, is_admin, set_gpu_max
 from .i18n import NAMES, language, tr
 from .state import load_state, save_state
 
@@ -40,6 +41,9 @@ PRESETS = (
     ("#FF8CA1", "rose"), ("#B8F1FF", "ice"),
 )
 EFFECTS = ("static", "rainbow", "breathe")
+# the firmware profile -> the i18n key of its name, in the order the page shows
+PROFILE_KEYS = ((0, "quiet"), (1, "eco"), (3, "standard"), (2, "performance"))
+GPU_CHOICES = (0, 1800, 1500, 1200, 900)
 
 
 def resource(*parts):
@@ -999,8 +1003,11 @@ class Window(QWidget):
         self._quitting = False
         self._tray_hint_shown = False
         self._tray = None
+        self._gpu = None
+        self._gpu_at = 0.0
         self._build()
         self._apply_accent()
+        self._apply_power()
         self._setup_tray()
 
     def tr(self, key):
@@ -1023,6 +1030,7 @@ class Window(QWidget):
         self.stack = QStackedWidget()
         self.stack.addWidget(self._scroll_page(self._build_keyboard, 980))
         self.stack.addWidget(self._scroll_page(self._build_fans, 1020))
+        self.stack.addWidget(self._scroll_page(self._build_power, 980))
         self.stack.setCurrentIndex(self.page)
         outer.addWidget(self.stack, 1)
 
@@ -1059,7 +1067,7 @@ class Window(QWidget):
         self.tab_buttons = []
         self.tab_group = QButtonGroup(self)
         self.tab_group.setExclusive(True)
-        for index, key in enumerate(("page.keyboard", "page.fans")):
+        for index, key in enumerate(("page.keyboard", "page.fans", "page.power")):
             button = QPushButton(self.tr(key))
             button.setObjectName("switchBtn")
             button.setCheckable(True)
@@ -1345,6 +1353,160 @@ class Window(QWidget):
         lay.addLayout(board, 1)
 
         self._sync_curve_state()
+
+    def _build_power(self, lay):
+        lay.addWidget(page_heading(self.tr("page.power"),
+                                   self.tr("page.power.subtitle")))
+        lay.addWidget(self._banner())
+
+        mode_card = card(spacing=9)
+        mode_card.body.addWidget(section_label(self.tr("power.mode")))
+        mode_card.body.addWidget(note_label(self.tr("power.mode_hint")))
+        self.profile_buttons = {}
+        group = QButtonGroup(self)
+        group.setExclusive(True)
+        for profile, key in PROFILE_KEYS:
+            button = QPushButton()
+            button.setObjectName("effect")
+            button.setCheckable(True)
+            button.setCursor(Qt.PointingHandCursor)
+            button.setMinimumHeight(58)
+            box = QVBoxLayout(button)
+            box.setContentsMargins(14, 9, 14, 9)
+            box.setSpacing(1)
+            title = QLabel(self.tr("power." + key))
+            title.setObjectName("section")
+            hint = note_label(self.tr("power." + key + "_hint"))
+            for widget in (title, hint):
+                widget.setAttribute(Qt.WA_TransparentForMouseEvents)
+            box.addWidget(title)
+            box.addWidget(hint)
+            group.addButton(button)
+            button.clicked.connect(lambda _=False, p=profile: self._set_profile(p))
+            self.profile_buttons[profile] = button
+            mode_card.body.addWidget(button)
+        self.power_now = QLabel("")
+        self.power_now.setObjectName("note")
+        mode_card.body.addWidget(self.power_now)
+        self.admin_note = note_label(self.tr("power.admin"))
+        self.admin_note.setVisible(not is_admin())
+        mode_card.body.addWidget(self.admin_note)
+        lay.addWidget(mode_card)
+
+        gpu_card = card(spacing=9)
+        gpu_card.body.addWidget(section_label(self.tr("power.gpu")))
+        gpu_card.body.addWidget(note_label(self.tr("power.gpu_hint")))
+        self.gpu_missing = note_label(self.tr("power.gpu_missing"))
+        gpu_card.body.addWidget(self.gpu_missing)
+        self.gpu_row = QWidget()
+        row = QHBoxLayout(self.gpu_row)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        self.gpu_buttons = {}
+        gpu_group = QButtonGroup(self)
+        gpu_group.setExclusive(True)
+        for mhz in GPU_CHOICES:
+            button = QPushButton("∞" if mhz == 0 else str(mhz))
+            button.setObjectName("segBtn")
+            button.setCheckable(True)
+            button.setCursor(Qt.PointingHandCursor)
+            if mhz == 0:
+                button.setToolTip(self.tr("power.gpu_none"))
+            gpu_group.addButton(button)
+            button.clicked.connect(lambda _=False, m=mhz: self._set_gpu_cap(m))
+            self.gpu_buttons[mhz] = button
+            row.addWidget(button)
+        unit = QLabel("МГц" if self.lang == "ru" else "MHz")
+        unit.setObjectName("note")
+        row.addWidget(unit)
+        self.gpu_now = QLabel("")
+        self.gpu_now.setObjectName("note")
+        row.addWidget(self.gpu_now, 1)
+        gpu_card.body.addWidget(self.gpu_row)
+        lay.addWidget(gpu_card)
+
+        help_card = card("tile", spacing=8, margins=(18, 16, 18, 16))
+        help_card.body.addWidget(section_label(self.tr("power.help.title")))
+        for key in ("power.help.mode", "power.help.fans",
+                    "power.help.gpu", "power.help.save"):
+            line = QHBoxLayout()
+            line.setSpacing(10)
+            bullet = QLabel("·")
+            bullet.setObjectName("note")
+            bullet.setAlignment(Qt.AlignTop | Qt.AlignHCenter)
+            line.addWidget(bullet)
+            line.addWidget(note_label(self.tr(key)), 1)
+            help_card.body.addLayout(line)
+        lay.addWidget(help_card)
+
+        self._gpu = gpu_info()
+        self._gpu_at = time.monotonic()
+        self._sync_power_ui()
+        lay.addStretch(1)
+
+    # ---- power -----------------------------------------------------------
+    @staticmethod
+    def _profile_key(profile):
+        for value, key in PROFILE_KEYS:
+            if value == profile:
+                return key
+        return "standard"
+
+    def _sync_power_ui(self):
+        profile = int(self.state["power"].get("profile", 3))
+        for value, button in getattr(self, "profile_buttons", {}).items():
+            button.setChecked(value == profile)
+        self.power_now.setText(self.tr("power.current") % self.tr(
+            "power." + self._profile_key(profile)))
+        cap = int(self.state["power"].get("gpu_max") or 0)
+        for value, button in getattr(self, "gpu_buttons", {}).items():
+            button.setChecked(value == cap)
+        if getattr(self, "_gpu", None):
+            self.gpu_missing.setVisible(False)
+            self.gpu_row.setVisible(True)
+            self.gpu_now.setText(self.tr("power.gpu_now") % (self._gpu["now"],
+                                                             self._gpu["max"]))
+        else:
+            self.gpu_missing.setVisible(True)
+            self.gpu_row.setVisible(False)
+
+    def _apply_power(self):
+        """put the saved mode and cap back after the app starts"""
+        config = self.state.get("power") or {}
+        profile = int(config.get("profile", 3))
+        if config.get("chosen") is True and self.hardware.confirmed:
+            try:
+                self.hardware.set_power_profile(profile)
+            except HardwareError:
+                pass
+        cap = int(config.get("gpu_max") or 0)
+        if cap and is_admin():
+            set_gpu_max(cap)
+
+    def _set_profile(self, profile):
+        self.state["power"]["profile"] = int(profile)
+        self.state["power"]["chosen"] = True
+        self._persist()
+        self._sync_power_ui()
+        if not self.hardware.confirmed:
+            QMessageBox.warning(self, self.tr("power.mode"), self.tr("power.admin"))
+            return
+        try:
+            self.hardware.set_power_profile(profile)
+        except HardwareError:
+            QMessageBox.warning(self, self.tr("power.mode"), self.tr("power.failed"))
+
+    def _set_gpu_cap(self, mhz):
+        self.state["power"]["gpu_max"] = int(mhz)
+        self._persist()
+        self._sync_power_ui()
+        if not self.hardware.confirmed and not is_admin():
+            QMessageBox.warning(self, self.tr("power.gpu"), self.tr("power.admin"))
+            return
+        ok, why = set_gpu_max(mhz)
+        if not ok:
+            QMessageBox.warning(self, self.tr("power.gpu"),
+                                "%s\n%s" % (self.tr("power.failed"), why))
 
     # ---- state -> ui -----------------------------------------------------
     def _apply_accent(self):
@@ -1751,6 +1913,14 @@ class Window(QWidget):
             tile.update_reading(int(data.get("temp") or 0),
                                 int(data.get("rpm") or 0),
                                 data.get("duty"))
+        # the modes page shows the live graphics clock; a 50 ms query every
+        # 15 s is cheap, and only while that page is actually on screen
+        if self.page == 2 and self.isVisible():
+            now = time.monotonic()
+            if now - self._gpu_at > 15.0:
+                self._gpu = gpu_info()
+                self._gpu_at = now
+                self._sync_power_ui()
         # a curve is only a curve if it is followed: re-apply it as the
         # temperatures move.  The timer runs while the window is open (that is
         # a user action) and, once something has been changed, in the tray too.

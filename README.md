@@ -50,6 +50,10 @@ Hasee TX9 (Clevo/TUXEDO barebone) on Linux and Windows.
 - Кривая вентиляторов с редактированием мышью: тянуть точки, двойной клик — добавить,
   правый клик — убрать.
 - Каждый вентилятор отдельно: «По кривой» или «Вручную» со своей скоростью.
+- **Режимы**: четыре профиля прошивки — «Тихий», «Экономичный», «Обычный»,
+  «Производительный». Профиль задаёт лимиты питания процессора (PL1 / PL2) на уровне EC,
+  поэтому работает и без открытого окна. Там же — потолок частоты видеокарты NVIDIA
+  через `nvidia-smi`: меньше нагрев и шум в играх.
 - Всё сохраняется: на Linux — в `~/.config/haseetx9-cc/state.json`, на Windows — в
   `%APPDATA%\HaseeTX9CC\state.json`. Формат общий, настройки можно переносить.
 - Трей на обеих системах: крестик скрывает окно, в меню значка — «Показать окно»,
@@ -121,6 +125,30 @@ packaging/build.sh deb rpm    # только нужные
 `haseetx9-cc-perms.service` (udev не может менять права в `/sys`, поэтому права
 выставляет сервис при загрузке).
 
+### Режимы и видеокарта
+
+Страница **«Режимы»** — это те же профили, что переключает BIOS/Clevo Control Center.
+Запись идёт в прошивку (EC) той же командой на Linux и Windows, поэтому режим значит
+одно и то же в обеих системах. На этой машине (TX9, i5-10400) замерено по RAPL:
+
+| Режим | PL1 / PL2 |
+| --- | --- |
+| Тихий | 20 / 40 Вт |
+| Экономичный | 65 / 65 Вт |
+| Обычный | 65 / 120 Вт |
+| Производительный | 80 / 150 Вт |
+
+Произвольный TDP слайдером не выставляется: лимиты задаёт только прошивка. Потолок
+частоты видеокарты — отдельный пункт: `nvidia-smi -lgc 210,<МГц>`, снятие — `-rgc`.
+Мощность GPU на этой модели не ограничивается (диапазон 1–140 Вт, текущая 125 Вт), а
+частота ограничивается нормально.
+
+`nvidia-smi` меняет частоты только от root, поэтому «Разрешить доступ» дополнительно
+кладёт маленький root-хелпер `/usr/local/lib/haseetx9-cc/power` и одну строку
+`/etc/sudoers.d/haseetx9-cc`. Хелпер понимает только `gpu <число>` (400–3000 МГц, либо
+`0` — снять ограничение) и ничего больше запустить не может. Удаление приложения
+(`install.sh --uninstall` или пакета) убирает и хелпер, и строку sudoers.
+
 ## Linux: командная строка
 
 Приложение можно дергать из скриптов и горячих клавиш:
@@ -128,6 +156,7 @@ packaging/build.sh deb rpm    # только нужные
 ```sh
 haseetx9-controlcenter                 # окно
 haseetx9-controlcenter --fans          # окно сразу на вентиляторах
+haseetx9-controlcenter --power         # окно сразу на режимах
 haseetx9-controlcenter --off           # выключить подсветку
 haseetx9-controlcenter --on            # включить
 haseetx9-controlcenter --toggle        # переключить
@@ -177,7 +206,8 @@ bind = $mainMod, F10, exec, haseetx9-controlcenter --toggle
 **AcpiBridge** (`ACPI\CLV0001`).
 
 1. Скачайте `HaseeTX9ControlCenter.exe` из [последнего релиза](https://github.com/Duchkoff/HaseeTX9-ControlCenter/releases/latest).
-2. Запустите от имени администратора: мосту AcpiBridge нужны права.
+2. Запустите от имени администратора: мосту AcpiBridge нужны права, а `nvidia-smi`
+   меняет частоту видеокарты только от администратора.
 3. SmartScreen → «Подробнее» → «Выполнить в любом случае».
 
 Крестик скрывает окно в трей; показать окно, включить автозапуск и полностью выйти можно
@@ -199,15 +229,21 @@ builds for both systems.
 On Linux it is a standalone GTK4/libadwaita app for the keyboard backlight and the fans of
 the **Hasee TX9** (Clevo/TUXEDO) laptop. Colour wheel, eight quick colours, brightness, static/rainbow/breathe
 effects, a draggable fan curve and per-fan auto/fixed speed. The accent of the window follows
-the colour you pick. The interface speaks Russian and English — switch it in **⋮ → Language**;
+the colour you pick. The **Modes** page holds four firmware profiles — Quiet, Economy, Normal and
+Performance — which set the processor power limits (PL1 / PL2) in the EC, so they work with the
+window closed, plus a cap for the NVIDIA graphics clock via `nvidia-smi`. The interface speaks
+Russian and English — switch it in **⋮ → Language**;
 the choice is saved. State lives in `~/.config/haseetx9-cc/state.json` and is kept applied by
 a small systemd user service. One-time permission setup is a button in the window (it runs
-`pkexec` and installs a udev rule plus a oneshot service).
+`pkexec` and installs a udev rule plus a oneshot service). The same setup adds a tiny root helper
+and one sudoers line for the GPU clock cap; purge removes both.
 
 The Windows 10/11 build uses PySide6 and looks the same. The hardware goes through Clevo's
 ACPI `_DSM` and the signed Insyde **AcpiBridge** driver instead of sysfs and `/dev/tuxedo_io`.
 Download `HaseeTX9ControlCenter.exe` from the [latest release](https://github.com/Duchkoff/HaseeTX9-ControlCenter/releases/latest)
-and run it as administrator; SmartScreen → More info → Run anyway. The close button hides the
+and run it as administrator; SmartScreen → More info → Run anyway. The Modes page uses the same
+four firmware profiles as the Linux build, and the graphics clock cap goes through `nvidia-smi`,
+so it needs administrator rights too. The close button hides the
 window into the tray, where Show, Start with Windows, and Quit live. Rainbow and breathe keep
 glowing in the tray, and the fan curve keeps working; an autostarted instance still touches
 nothing until you act.
@@ -216,7 +252,7 @@ Install Linux with one command: `sudo ./install.sh` (it installs GTK4/libadwaita
 headers, builds the bundled tuxedo modules, installs the app and the access rule), or with the
 package for your distribution — the modules are inside it and DKMS builds them on install.
 `./install.sh --user` keeps everything in `~/.local`. CLI: `--off`, `--on`, `--toggle`,
-`--color`, `--brightness`, `--mode`, `--fans`, `--minimized`, `--daemon`, `--grant`,
+`--color`, `--brightness`, `--mode`, `--fans`, `--power`, `--minimized`, `--daemon`, `--grant`,
 `--install-driver`. The close button hides the window into the tray (a StatusNotifierItem
 icon, so Waybar, Quickshell, KDE and the GNOME extension all show it); the tray menu has
 Show, Start with the system, and Quit.

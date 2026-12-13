@@ -73,12 +73,19 @@
 
 - Окно на PySide6 в том же виде, что на Linux: крупный заголовок страницы,
   карточка-герой с клавиатурой, быстрые оттенки, колесо цвета и список эффектов
-  рядом, кривая вентиляторов и карточки CPU/GPU с температурой и оборотами.
+  рядом, кривая вентиляторов и карточки CPU/GPU с температурой и оборотами,
+  страница «Режимы» с профилями питания и потолком частоты видеокарты.
   «По кривой» считает скорость из температуры по вашей кривой каждые две секунды,
   в том числе когда окно свёрнуто в трей; «Прошивка» отдаёт вентиляторы прошивке.
+- **Режимы**: те же четыре профиля прошивки, что на Linux (тихий, экономичный, обычный,
+  производительный) — это лимиты питания процессора PL1/PL2 в EC. Потолок частоты
+  NVIDIA ставится через `nvidia-smi` и требует прав администратора. Выбранный режим
+  и потолок сохраняются и возвращаются при следующем запуске.
 - Акцент окна берётся из выбранного цвета подсветки.
-- Изменения уходят в железо только по действию пользователя; при запуске приложение
-  молчит, чтобы не спорить с панелью производителя. «Радуга» и «Дыхание» рисует само
+- Подсветка и вентиляторы меняются только по действию пользователя; при первом
+  запуске приложение молчит, чтобы не спорить с панелью производителя. Сохранённый
+  режим питания и потолок частоты GPU возвращаются при запуске — это явный выбор
+  пользователя. «Радуга» и «Дыхание» рисует само
   приложение — и в окне, и в трее, пока программа работает.
 - Работа в трее: крестик скрывает окно, меню значка показывает его снова или
   закрывает программу. Автозапуск с системой — там же, в меню значка. Скрытое окно
@@ -123,6 +130,8 @@ python -m cc
 - [x] «Радуга» и «Дыхание» рисуются приложением, как в Linux-демоне.
 - [x] Колесо цвета не блокирует окно: цвет уходит в железо из таймера.
 - [x] Трей и автозапуск с системой.
+- [x] Страница «Режимы»: профили прошивки через `0x79` и потолок частоты через `nvidia-smi`
+  (собрано и проверено в offscreen-прогоне; на живой Windows ждёт проверки).
 
 ## English
 
@@ -141,13 +150,20 @@ that buffer. The first run on the real machine returned 122 because the old
 20-byte request was too short; the window will now show whether the fixed request
 gets an answer.
 
-The app no longer writes to the hardware on its own: nothing is sent at launch. A command
-leaves only when you move a slider or pick a colour, effect or fan speed. The one
+The app does not touch the keyboard or the fans on its own: nothing is sent at launch. A command
+leaves only when you move a slider or pick a colour, effect or fan speed. A saved power mode and
+graphics clock cap are the exception — they are an explicit choice and are restored at launch.
+The other
 exception is rainbow and breathe: this keyboard has a single lighting zone, so the app
 paints those effects itself with about 11 colour writes per second. Hiding the window in
 the tray keeps the animation going, which is the point of the tray. The vendor panel (Game Bar /
 Control Center) writes to the same ACPI bridge, so only one of the two can be in charge
 at a time — otherwise they keep overriding each other.
+
+The **Modes** page carries the same four firmware profiles as the Linux build (Quiet,
+Economy, Normal, Performance), which set the processor power limits in the EC, plus a
+cap for the NVIDIA graphics clock set with `nvidia-smi`. The clock cap needs
+administrator rights, so run the app as administrator.
 
 The close button hides the window into the tray; the tray menu brings it back, quits the
 app, and turns on autostart with Windows. An autostarted instance stays in the tray and

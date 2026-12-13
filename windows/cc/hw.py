@@ -18,7 +18,9 @@ from __future__ import annotations
 import ctypes
 import json
 import os
+import shutil
 import struct
+import subprocess
 import uuid
 
 GUID = "{86994c74-ad43-4812-b7e7-0c420b5c5fd7}"
@@ -35,6 +37,8 @@ CMD_GET_SPECS = 0x0D
 CMD_SET_KB_RGB = 0x67
 CMD_SET_FANSPEED = 0x68
 CMD_SET_FANSPEED_AUTO = 0x69
+CMD_OPT = 0x79
+SUB_SET_PERF_PROF = 0x19
 SUB_RGB_ZONE_0 = 0xF0000000
 SUB_RGB_BRIGHTNESS = 0xF4000000
 MODE_VALUES = {
@@ -299,6 +303,12 @@ class Hardware:
         self.bridge.call(CMD_SET_FANSPEED_AUTO, mask)
         return True
 
+    # ---- power ----------------------------------------------------------
+    def set_power_profile(self, profile):
+        """The firmware profile that sets the package power limits (0..3)."""
+        self.bridge.call(CMD_OPT, (SUB_SET_PERF_PROF << 24) | (int(profile) & 0xFF))
+        return True
+
     def report(self):
         return self.bridge.probe()
 
@@ -313,6 +323,80 @@ class Hardware:
             return path
         except Exception:
             return None
+
+
+def nvidia_smi():
+    """Where the driver keeps nvidia-smi on Windows, or None."""
+    if os.name != "nt":
+        return None
+    found = shutil.which("nvidia-smi") or shutil.which("nvidia-smi.exe")
+    if found:
+        return found
+    candidates = [
+        os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
+                     "System32", "nvidia-smi.exe"),
+        r"C:\Program Files\NVIDIA Corporation\NVSMI\nvidia-smi.exe",
+    ]
+    for path in candidates:
+        if os.path.exists(path):
+            return path
+    return None
+
+
+_CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+
+
+def _smi(argv, timeout=10):
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout,
+                              creationflags=_CREATE_NO_WINDOW)
+    except Exception:
+        return None
+
+
+def gpu_info():
+    """name, the current and the highest graphics clock, or None."""
+    exe = nvidia_smi()
+    if not exe:
+        return None
+    process = _smi([exe, "--query-gpu=name,clocks.gr,clocks.max.graphics",
+                    "--format=csv,noheader,nounits"], timeout=8)
+    if not process or process.returncode != 0 or not process.stdout.strip():
+        return None
+    line = process.stdout.strip().splitlines()[0]
+    try:
+        name, current, maximum = line.rsplit(",", 2)
+        return {"name": name.strip(), "now": int(current.strip()),
+                "max": int(maximum.strip())}
+    except Exception:
+        return None
+
+
+def set_gpu_max(mhz):
+    """Cap the graphics clock with nvidia-smi; 0 removes the cap."""
+    exe = nvidia_smi()
+    if not exe:
+        return False, "nvidia-smi not found"
+    if int(mhz) == 0:
+        argv = [exe, "-rgc"]
+    else:
+        argv = [exe, "-lgc", "210,%d" % int(mhz)]
+    process = _smi(argv, timeout=25)
+    if process is None:
+        return False, "timeout"
+    if process.returncode != 0:
+        lines = (process.stderr or process.stdout).strip().splitlines()
+        return False, (lines[-1] if lines else "exit %d" % process.returncode)
+    return True, ""
+
+
+def is_admin():
+    if os.name != "nt":
+        return False
+    try:
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
 
 
 def parse_telemetry(data):

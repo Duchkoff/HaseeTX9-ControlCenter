@@ -9,7 +9,7 @@ import os
 import signal
 import time
 
-from . import core, fans
+from . import core, fans, power
 
 
 def _write_pid():
@@ -143,6 +143,7 @@ def run():
 
     painter = Painter()
     keeper = FanKeeper()
+    power_keeper = power.PowerKeeper()
     next_frame = 0.0
     while not stop["v"]:
         st = core.load_state()
@@ -155,6 +156,10 @@ def run():
             next_frame = now + 0.09
         try:
             keeper.tick(st)
+        except Exception:
+            pass
+        try:
+            power_keeper.tick(st)
         except Exception:
             pass
         time.sleep(0.05)

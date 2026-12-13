@@ -209,6 +209,9 @@ uninstall() {
   rm -f "$prefix/bin/$EXE_NAME" "$prefix/share/applications/$APP_ID.desktop"
   rm -f "$prefix/lib/systemd/user/$EXE_NAME.service"
   rm -rf "$prefix/lib/haseetx9-cc"
+  # the GPU clock helper and its sudoers line belong to the app, not the driver
+  rm -f /etc/sudoers.d/haseetx9-cc /usr/local/lib/haseetx9-cc/power
+  rmdir /usr/local/lib/haseetx9-cc >/dev/null 2>&1 || true
   local icons="$prefix/share/icons/hicolor"
   rm -f "$icons/scalable/apps/haseetx9-controlcenter.svg"
   local size
@@ -224,7 +227,8 @@ uninstall() {
     dkms remove -m "$OLD_DRIVER_NAME" -v "$DRIVER_VERSION" --all >/dev/null 2>&1 || true
     rm -rf "/usr/src/$DRIVER_NAME-$DRIVER_VERSION" "/usr/src/$OLD_DRIVER_NAME-$DRIVER_VERSION"
     rm -f /etc/udev/rules.d/99-haseetx9-cc.rules /etc/modules-load.d/haseetx9-cc.conf
-    rm -f /usr/local/lib/haseetx9-cc/perms.sh /etc/systemd/system/haseetx9-cc-perms.service
+    rm -f /usr/local/lib/haseetx9-cc/perms.sh \
+          /etc/systemd/system/haseetx9-cc-perms.service
     systemctl disable --now haseetx9-cc-perms.service >/dev/null 2>&1 || true
     systemctl daemon-reload >/dev/null 2>&1 || true
     udevadm control --reload-rules >/dev/null 2>&1 || true

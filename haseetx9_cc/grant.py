@@ -2,7 +2,8 @@
 
 Run as `haseetx9-controlcenter --grant` through pkexec (the window does that). It writes one udev rule, the
 modules-load lines and a oneshot service that chmods the sysfs attributes at boot (udev cannot change
-permissions inside /sys from its sandbox), then fixes the devices that exist right now.
+permissions inside /sys from its sandbox), then fixes the devices that exist right now.  It also installs a
+small root helper for the NVIDIA clock cap and one sudoers line, so the power modes work without a password.
 """
 import grp
 import json
@@ -17,6 +18,8 @@ RULE = "/etc/udev/rules.d/99-haseetx9-cc.rules"
 MODLOAD = "/etc/modules-load.d/haseetx9-cc.conf"
 PERMS_SH = "/usr/local/lib/haseetx9-cc/perms.sh"
 PERMS_UNIT = "/etc/systemd/system/haseetx9-cc-perms.service"
+POWER_HELPER = "/usr/local/lib/haseetx9-cc/power"
+SUDOERS = "/etc/sudoers.d/haseetx9-cc"
 # paths of the build with the old spelling: removed on the next grant/install
 LEGACY_RULE = "/etc/udev/rules.d/99-hassetx9-cc.rules"
 LEGACY_MODLOAD = "/etc/modules-load.d/hassetx9-cc.conf"
@@ -91,6 +94,61 @@ def _cleanup_legacy():
     _run(["udevadm", "control", "--reload-rules"])
 
 
+def _install_power_helper(user):
+    """Give the user exactly one root-only knob: the NVIDIA clock cap.
+
+    nvidia-smi refuses to change clocks from a normal account, so a tiny
+    root-owned script does it instead and one sudoers line lets this user run
+    that script without a password.  The script understands only `gpu <mhz|0>`
+    with a number in a fixed range; it cannot run anything else.
+    """
+    if shutil.which("sudo") is None:
+        return {"ok": False, "error": "sudo is not installed"}
+    helper = (
+        "#!/bin/sh\n"
+        "# Hasee TX9 Control Center: cap the NVIDIA graphics clock.\n"
+        "# Installed by --grant.  Only `gpu <mhz|0>` is understood.\n"
+        "case \"${1:-}\" in gpu) ;; *) exit 2 ;; esac\n"
+        "[ $# -eq 2 ] || exit 2\n"
+        "case \"$2\" in ''|*[!0-9]*) exit 2 ;; esac\n"
+        "smi=/usr/bin/nvidia-smi\n"
+        "if [ ! -x \"$smi\" ]; then smi=$(command -v nvidia-smi 2>/dev/null) || exit 3; fi\n"
+        "[ -n \"$smi\" ] || exit 3\n"
+        "if [ \"$2\" -eq 0 ]; then exec \"$smi\" -rgc; fi\n"
+        "[ \"$2\" -ge 400 ] && [ \"$2\" -le 3000 ] || exit 2\n"
+        "exec \"$smi\" -lgc \"210,$2\"\n"
+    )
+    if not _wr(POWER_HELPER, helper, 0o755):
+        return {"ok": False, "error": "cannot write " + POWER_HELPER}
+    if user == "root":
+        return {"ok": True, "sudoers": False}
+    visudo = shutil.which("visudo") or "/usr/sbin/visudo"
+    if not os.path.exists(visudo):
+        return {"ok": True, "sudoers": False, "error": "visudo is missing"}
+    tmp = SUDOERS + ".tmp"
+    line = ("# Hasee TX9 Control Center: the GPU clock helper, numbers only\n"
+            "%s ALL=(root) NOPASSWD: %s\n" % (user, POWER_HELPER))
+    if not _wr(tmp, line, 0o440):
+        return {"ok": True, "sudoers": False, "error": "cannot write " + tmp}
+    try:
+        checked = subprocess.run([visudo, "-cf", tmp], capture_output=True,
+                                 timeout=20).returncode == 0
+    except Exception:
+        checked = False
+    if not checked:
+        try:
+            os.remove(tmp)
+        except Exception:
+            pass
+        return {"ok": True, "sudoers": False, "error": "the sudoers check failed"}
+    try:
+        os.replace(tmp, SUDOERS)
+        os.chmod(SUDOERS, 0o440)
+    except Exception as exc:
+        return {"ok": True, "sudoers": False, "error": str(exc)}
+    return {"ok": True, "sudoers": True}
+
+
 def root_setup():
     user, group = _caller()
     if os.geteuid() != 0:
@@ -163,10 +221,11 @@ def root_setup():
     if drv and drv["ok"]:
         _run(["systemctl", "restart", "haseetx9-cc-perms.service"])
     fix_now(group)
+    power = _install_power_helper(user)
 
     ok = core.writable()
     print(json.dumps({"ok": True, "user": user, "group": group, "writable": ok,
-                      "driver": drv}))
+                      "driver": drv, "power": power}))
     return 0
 
 

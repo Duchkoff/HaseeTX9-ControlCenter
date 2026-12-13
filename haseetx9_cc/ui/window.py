@@ -18,7 +18,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, Gio, GLib, Gdk  # noqa: E402
 
-from .. import core, fans, grant, services  # noqa: E402
+from .. import core, fans, grant, power, services  # noqa: E402
 from .. import i18n  # noqa: E402
 from ..i18n import tr  # noqa: E402
 from ..tray import Tray  # noqa: E402
@@ -1013,6 +1013,238 @@ class FansPage(Gtk.ScrolledWindow):
         return False
 
 
+class PowerPage(Gtk.ScrolledWindow):
+    """the firmware power modes and the NVIDIA clock cap, on one page"""
+
+    # the order the page shows; the value is what goes to the helper
+    GPU_CHOICES = (0, 1800, 1500, 1200, 900)
+
+    def __init__(self, win):
+        super().__init__()
+        self.win = win
+        self.st = core.load_state()
+        self._setting = False
+        self._gpu = None
+        self._gpu_at = 0.0
+        self.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.set_vexpand(True)
+
+        self.clamp = Adw.Clamp(maximum_size=1020, tightening_threshold=640)
+        self.box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.box.set_margin_top(16)
+        self.box.set_margin_bottom(16)
+        self.box.set_margin_start(14)
+        self.box.set_margin_end(14)
+        self.clamp.set_child(self.box)
+        self.set_child(self.clamp)
+
+        self.banner = Banner(tr("power.permission"), win.ask_access)
+        self.box.append(self.banner)
+
+        self.missing = Adw.StatusPage()
+        self.missing.set_icon_name("preferences-system-symbolic")
+        self.missing.set_title(tr("power.hw_missing"))
+        self.missing.set_description(tr("power.hw_missing_hint"))
+        button = Gtk.Button(label=tr("setup.button"))
+        button.add_css_class("suggested-action")
+        button.set_halign(Gtk.Align.CENTER)
+        button.connect("clicked", lambda *_: win.ask_access())
+        self.missing.set_child(button)
+        self.missing.set_visible(False)
+        self.box.append(self.missing)
+
+        self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.box.append(self.content)
+        self.content.append(page_heading(tr("page.power"), tr("page.power.subtitle")))
+
+        modes = card(9)
+        modes.append(title_label(tr("power.mode")))
+        modes.append(dim_label(tr("power.mode_hint")))
+        self.toggles = {}
+        previous = None
+        for profile, key, icon in (
+                (0, "quiet", "power-profile-power-saver-symbolic"),
+                (1, "eco", "power-profile-balanced-symbolic"),
+                (3, "standard", "applications-system-symbolic"),
+                (2, "performance", "power-profile-performance-symbolic")):
+            button = Gtk.ToggleButton()
+            button.add_css_class("effect")
+            button.set_hexpand(True)
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            image = Gtk.Image.new_from_icon_name(icon)
+            image.set_pixel_size(22)
+            image.add_css_class("note")
+            row.append(image)
+            texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+            title = Gtk.Label(label=tr("power." + key), xalign=0)
+            title.add_css_class("section")
+            texts.append(title)
+            hint = Gtk.Label(label=tr("power." + key + "_hint"), xalign=0)
+            hint.add_css_class("note")
+            texts.append(hint)
+            row.append(texts)
+            fill = Gtk.Box()
+            fill.set_hexpand(True)
+            row.append(fill)
+            check = Gtk.Image.new_from_icon_name("object-select-symbolic")
+            check.add_css_class("check")
+            row.append(check)
+            button.set_child(row)
+            if previous is not None:
+                button.set_group(previous)
+            button.connect("toggled", self._on_profile, profile)
+            modes.append(button)
+            self.toggles[profile] = button
+            previous = button
+        self.now = dim_label("")
+        modes.append(self.now)
+        self.content.append(modes)
+
+        gpu_card = card(9)
+        gpu_card.append(title_label(tr("power.gpu")))
+        gpu_card.append(dim_label(tr("power.gpu_hint")))
+        self.gpu_missing = dim_label(tr("power.gpu_missing"))
+        gpu_card.append(self.gpu_missing)
+        self.gpu_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.gpu_modes = linked_box()
+        self.gpu_toggles = {}
+        previous = None
+        for mhz in self.GPU_CHOICES:
+            label = "∞" if mhz == 0 else str(mhz)
+            button = Gtk.ToggleButton(label=label)
+            button.set_tooltip_text(
+                tr("power.gpu_none") if mhz == 0 else
+                "%d %s" % (mhz, "МГц" if i18n.language() == "ru" else "MHz"))
+            if previous is not None:
+                button.set_group(previous)
+            button.connect("toggled", self._on_gpu, mhz)
+            self.gpu_modes.append(button)
+            self.gpu_toggles[mhz] = button
+            previous = button
+        self.gpu_row.append(self.gpu_modes)
+        unit = Gtk.Label(label="МГц" if i18n.language() == "ru" else "MHz")
+        unit.add_css_class("note")
+        self.gpu_row.append(unit)
+        self.gpu_now = dim_label("")
+        self.gpu_row.append(self.gpu_now)
+        gpu_card.append(self.gpu_row)
+
+        self.gpu_access = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.gpu_access.append(dim_label(tr("power.need_access")))
+        allow = Gtk.Button(label=tr("setup.button"))
+        allow.add_css_class("suggested-action")
+        allow.connect("clicked", lambda *_: win.ask_access())
+        self.gpu_access.append(allow)
+        gpu_card.append(self.gpu_access)
+        self.content.append(gpu_card)
+
+        help_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        help_card.add_css_class("tile")
+        help_card.append(title_label(tr("power.help.title")))
+        for key in ("power.help.mode", "power.help.fans",
+                    "power.help.gpu", "power.help.save"):
+            line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            bullet = Gtk.Label(label="·", xalign=0)
+            bullet.add_css_class("note")
+            bullet.set_valign(Gtk.Align.START)
+            line.append(bullet)
+            label = dim_label(tr(key))
+            label.set_hexpand(True)
+            line.append(label)
+            help_card.append(line)
+        self.content.append(help_card)
+
+        self._apply_state_to_ui()
+
+    # ---------- state -> ui ----------
+    def _apply_state_to_ui(self):
+        self._setting = True
+        try:
+            profile = self.st["power"].get("profile", 3)
+            if profile in self.toggles:
+                self.toggles[profile].set_active(True)
+            cap = int(self.st["power"].get("gpu_max") or 0)
+            if cap in self.gpu_toggles:
+                self.gpu_toggles[cap].set_active(True)
+        finally:
+            self._setting = False
+
+    def reload(self):
+        self.st = core.load_state()
+        self._apply_state_to_ui()
+        self.refresh()
+
+    def refresh(self):
+        present = power.available()
+        writable = present and power.writable()
+        self.missing.set_visible(not present)
+        self.content.set_visible(True)
+        self.banner.set_reveal_child(present and not writable)
+        for button in self.toggles.values():
+            button.set_sensitive(writable)
+
+        limits = power.rapl_limits()
+        if limits:
+            self.now.set_text(tr("power.now") % (limits["pl1"], limits["pl2"]))
+            self.now.set_visible(True)
+        else:
+            self.now.set_text(tr("power.no_rapl"))
+            self.now.set_visible(True)
+
+        now = time.monotonic()
+        if now - self._gpu_at > 30.0:
+            self._gpu_at = now
+            self._gpu = power.nvidia()
+        if self._gpu is None:
+            self.gpu_missing.set_visible(True)
+            self.gpu_row.set_visible(False)
+            self.gpu_access.set_visible(False)
+            return
+        self.gpu_missing.set_visible(False)
+        self.gpu_row.set_visible(True)
+        self.gpu_now.set_text(tr("power.gpu_now") % (self._gpu["now"], self._gpu["max"]))
+        cap = int(self.st["power"].get("gpu_max") or 0)
+        self.gpu_access.set_visible(not power.helper_ready() and cap > 0)
+
+    # ---------- ui -> state ----------
+    def _save(self):
+        core.save_state(self.st)
+        services.ensure_running()
+        self.win.note_state_saved()
+
+    def _on_profile(self, button, profile):
+        if self._setting or not button.get_active():
+            return
+        self.st["power"]["profile"] = profile
+        self.st["power"]["chosen"] = True
+        self._save()
+        try:
+            power.set_profile(profile)
+        except Exception:
+            self.win.toast_msg(tr("power.failed"))
+            return
+        self.win.toast_msg(tr("power.applied"))
+        GLib.timeout_add(300, self._refresh_status)
+
+    def _refresh_status(self):
+        self.refresh()
+        return False
+
+    def _on_gpu(self, button, mhz):
+        if self._setting or not button.get_active():
+            return
+        self.st["power"]["gpu_max"] = mhz
+        self._save()
+        if not power.helper_ready():
+            self.win.toast_msg(tr("power.need_access"))
+            self.win.ask_access()
+            self.refresh()
+            return
+        ok, _why = power.set_gpu_max(mhz)
+        self.win.toast_msg(tr("power.gpu_applied") if ok else tr("power.failed"))
+        self.refresh()
+
+
 def state_mtime():
     try:
         return os.stat(core.STATE).st_mtime_ns
@@ -1042,6 +1274,10 @@ class MainWindow(Gtk.ApplicationWindow):
 
         self._install_actions()
         self._build(initial_page)
+        try:
+            power.apply_state(core.load_state())
+        except Exception:
+            pass
         self.set_accent(core.load_state()["rgb"]["color"])
         GLib.timeout_add(1200, self._tick)
 
@@ -1071,15 +1307,20 @@ class MainWindow(Gtk.ApplicationWindow):
 
         self.kb_page = KeyboardPage(self)
         self.fan_page = FansPage(self)
+        self.power_page = PowerPage(self)
         self.stack.add_titled(self.kb_page, "keyboard", tr("page.keyboard"))
         self.stack.add_titled(self.fan_page, "fans", tr("page.fans"))
+        self.stack.add_titled(self.power_page, "power", tr("page.power"))
         self.toast.set_child(self.stack)
         self.set_child(self.toast)
         if page == "fans":
             self.stack.set_visible_child_name("fans")
+        elif page == "power":
+            self.stack.set_visible_child_name("power")
 
         self.kb_page.refresh()
         self.fan_page.refresh()
+        self.power_page.refresh()
         services.ensure_running()
 
     def _install_actions(self):
@@ -1141,11 +1382,13 @@ class MainWindow(Gtk.ApplicationWindow):
     def _tick(self):
         self.kb_page.refresh()
         self.fan_page.refresh()
+        self.power_page.refresh()
         m = state_mtime()
         if m != self._mtime:                    # changed by --off, the shell, or another window
             self._mtime = m
             self.kb_page.reload()
             self.fan_page.reload()
+            self.power_page.reload()
         return True
 
     def toast_msg(self, text):
@@ -1194,6 +1437,12 @@ class MainWindow(Gtk.ApplicationWindow):
             self.toast_msg(tr("setup.failed"))
         self.kb_page.refresh()
         self.fan_page.refresh()
+        if rc == 0:
+            try:
+                power.apply_state(core.load_state())
+            except Exception:
+                pass
+        self.power_page.reload()
         return False
 
 

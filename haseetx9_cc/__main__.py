@@ -123,6 +123,7 @@ def main(argv=None):
         print(
             "  haseetx9-controlcenter                 the window\n"
             "  haseetx9-controlcenter --fans          the window, on the fan page\n"
+            "  haseetx9-controlcenter --power         the window, on the power modes page\n"
             "  haseetx9-controlcenter --daemon        the effect and the fan curve, no window\n"
             "  haseetx9-controlcenter --grant         root setup: udev rule, access and the driver if it is missing\n"
             "  haseetx9-controlcenter --install-driver root: build the bundled tuxedo modules with DKMS\n"
@@ -142,7 +143,12 @@ def main(argv=None):
         return 1
 
     from .ui.window import App
-    page = "fans" if ("--fans" in args or "--page=fans" in args) else "keyboard"
+    if "--power" in args or "--page=power" in args:
+        page = "power"
+    elif "--fans" in args or "--page=fans" in args:
+        page = "fans"
+    else:
+        page = "keyboard"
     app = App(page, minimized="--minimized" in args)
     return app.run([argv[0]])
 
