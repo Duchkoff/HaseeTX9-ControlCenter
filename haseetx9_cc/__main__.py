@@ -81,6 +81,10 @@ def main(argv=None):
     argv = list(sys.argv if argv is None else argv)
     args = argv[1:]
 
+    if "--askpass" in args:
+        from . import askpass
+        prompt = args[args.index("--askpass") + 1] if args.index("--askpass") + 1 < len(args) else ""
+        return askpass.ask(prompt)
     if "--grant" in args:
         from . import grant
         return grant.root_setup()

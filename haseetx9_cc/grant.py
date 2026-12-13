@@ -9,6 +9,7 @@ import grp
 import json
 import os
 import pwd
+import shlex
 import shutil
 import subprocess
 
@@ -229,10 +230,41 @@ def root_setup():
     return 0
 
 
-def grant_command():
-    """the argument list the window runs to ask for root, or None without pkexec"""
-    exe = shutil.which("pkexec")
-    app = os.environ.get("HASEETX9_CC_APP") or shutil.which("haseetx9-controlcenter")
-    if not exe or not app:
+def _askpass_script(app):
+    """a tiny SUDO_ASKPASS wrapper: sudo runs it, it runs our password dialog"""
+    folder = os.path.join(core.HOME, ".cache", "haseetx9-cc")
+    path = os.path.join(folder, "askpass.sh")
+    body = '#!/bin/sh\nexec %s --askpass "$@"\n' % shlex.quote(app)
+    try:
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        os.chmod(folder, 0o700)
+        if not os.path.exists(path) or open(path).read() != body:
+            with open(path, "w") as f:
+                f.write(body)
+            os.chmod(path, 0o700)
+        return path
+    except Exception:
         return None
-    return [exe, app, "--grant"]
+
+
+def grant_command():
+    """(argument list, environment) for the one-time root setup, or None.
+
+    sudo with our own askpass is tried first: it works in sessions that have no
+    polkit agent (pkexec then fails before showing any password prompt).  pkexec
+    stays as the fallback when sudo is not installed.
+    """
+    app = os.environ.get("HASEETX9_CC_APP") or shutil.which("haseetx9-controlcenter")
+    if not app:
+        return None
+    sudo = shutil.which("sudo")
+    if sudo:
+        script = _askpass_script(app)
+        if script:
+            env = dict(os.environ)
+            env["SUDO_ASKPASS"] = script
+            return [sudo, "-A", app, "--grant"], env
+    pkexec = shutil.which("pkexec")
+    if pkexec:
+        return [pkexec, app, "--grant"], None
+    return None

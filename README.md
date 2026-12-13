@@ -38,6 +38,7 @@ Hasee TX9 (Clevo/TUXEDO barebone) on Linux and Windows.
 | --- | --- |
 | ![Linux: клавиатура](screenshots/keyboard.png) | ![Windows: клавиатура](windows/screenshots/ru-keyboard.png) |
 | ![Linux: вентиляторы](screenshots/fans.png) | ![Windows: вентиляторы](windows/screenshots/ru-fans.png) |
+| ![Linux: режимы](screenshots/power.png) | Та же страница в Windows-сборке |
 
 ## Что умеет
 
@@ -60,8 +61,9 @@ Hasee TX9 (Clevo/TUXEDO barebone) on Linux and Windows.
   «Запускать с системой» и «Выход». Анимация и кривая вентиляторов продолжают работать
   в трее. На Windows автозапуск стартует в трее и ничего не пишет в железо до первого
   действия; на Linux настройки, как и раньше, держит фоновая служба.
-- Права на железо на Linux выдаются один раз: кнопка «Разрешить доступ» запускает `pkexec`,
-  который кладёт правило udev и одноразовый сервис. Пароль больше не спрашивается.
+- Права на железо на Linux выдаются один раз: кнопка «Разрешить доступ» просит пароль
+  администратора в отдельном окне (через sudo), а затем кладёт правило udev и одноразовый
+  сервис. Пароль больше не спрашивается.
 - Два языка: русский и английский. Выбор запоминается в `state.json` и переживает
   перезапуск; по умолчанию язык берётся из локали системы.
 
@@ -138,6 +140,8 @@ packaging/build.sh deb rpm    # только нужные
 | Обычный | 65 / 120 Вт |
 | Производительный | 80 / 150 Вт |
 
+«Обычный» — это режим BIOS по умолчанию, «Производительный» — максимум, который даёт
+прошивка. Совсем снять лимиты нельзя: четвёрка профилей — весь запас, который есть у EC.
 Произвольный TDP слайдером не выставляется: лимиты задаёт только прошивка. Потолок
 частоты видеокарты — отдельный пункт: `nvidia-smi -lgc 210,<МГц>`, снятие — `-rgc`.
 Мощность GPU на этой модели не ограничивается (диапазон 1–140 Вт, текущая 125 Вт), а
@@ -225,6 +229,7 @@ builds for both systems.
 | --- | --- |
 | ![Linux: keyboard](screenshots/en-keyboard.png) | ![Windows: keyboard](windows/screenshots/en-keyboard.png) |
 | ![Linux: fans](screenshots/en-fans.png) | ![Windows: fans](windows/screenshots/en-fans.png) |
+| ![Linux: modes](screenshots/en-power.png) | The same page in the Windows build |
 
 On Linux it is a standalone GTK4/libadwaita app for the keyboard backlight and the fans of
 the **Hasee TX9** (Clevo/TUXEDO) laptop. Colour wheel, eight quick colours, brightness, static/rainbow/breathe
@@ -234,9 +239,10 @@ Performance — which set the processor power limits (PL1 / PL2) in the EC, so t
 window closed, plus a cap for the NVIDIA graphics clock via `nvidia-smi`. The interface speaks
 Russian and English — switch it in **⋮ → Language**;
 the choice is saved. State lives in `~/.config/haseetx9-cc/state.json` and is kept applied by
-a small systemd user service. One-time permission setup is a button in the window (it runs
-`pkexec` and installs a udev rule plus a oneshot service). The same setup adds a tiny root helper
-and one sudoers line for the GPU clock cap; purge removes both.
+a small systemd user service. One-time permission setup is a button in the window (it asks for
+the administrator password in its own window and installs a udev rule plus a oneshot service).
+The same setup adds a tiny root helper and one sudoers line for the GPU clock cap; purge removes
+both.
 
 The Windows 10/11 build uses PySide6 and looks the same. The hardware goes through Clevo's
 ACPI `_DSM` and the signed Insyde **AcpiBridge** driver instead of sysfs and `/dev/tuxedo_io`.

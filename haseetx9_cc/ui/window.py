@@ -47,6 +47,22 @@ CSS = """
   border-radius: 14px;
   padding: 10px 12px;
 }
+.tabs {
+  background-color: alpha(currentColor, 0.055);
+  border: 1px solid alpha(currentColor, 0.06);
+  border-radius: 999px;
+  padding: 3px;
+}
+.tab {
+  border-radius: 999px;
+  padding: 5px 13px;
+  background: none;
+  box-shadow: none;
+  border: none;
+  transition: background-color 140ms;
+}
+.tab:hover { background-color: alpha(currentColor, 0.08); }
+.tab:checked { background-color: alpha(currentColor, 0.14); }
 .effect {
   padding: 11px 14px;
   border-radius: 16px;
@@ -114,6 +130,76 @@ class SplitColumns(Gtk.Box):
                 self.set_homogeneous(want == Gtk.Orientation.HORIZONTAL and self._homogeneous)
                 self.set_orientation(want)
         return True
+
+
+class TabBar(Gtk.Box):
+    """the three pages as one pill row, with an icon for each; labels fold away when narrow"""
+
+    def __init__(self, stack):
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=3)
+        self.add_css_class("tabs")
+        self.stack = stack
+        self.buttons = {}
+        self.labels = {}
+        self._syncing = False
+        self._alive = True
+        previous = None
+        for name, key, icon in (
+                ("keyboard", "page.keyboard", "input-keyboard-symbolic"),
+                ("fans", "page.fans", "weather-windy-symbolic"),
+                ("power", "page.power", "power-profile-performance-symbolic")):
+            button = Gtk.ToggleButton()
+            button.add_css_class("tab")
+            button.add_css_class("flat")
+            button.set_tooltip_text(tr(key))
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=7)
+            row.append(Gtk.Image.new_from_icon_name(icon))
+            label = Gtk.Label(label=tr(key))
+            row.append(label)
+            button.set_child(row)
+            if previous is not None:
+                button.set_group(previous)
+            button.connect("toggled", self._on_toggled, name)
+            self.append(button)
+            self.buttons[name] = button
+            self.labels[name] = label
+            previous = button
+        stack.connect("notify::visible-child-name", self._sync)
+        self.connect("destroy", self._gone)
+        GLib.timeout_add(200, self._poll)
+        self._sync()
+
+    def _gone(self, *_):
+        self._alive = False
+
+    def _poll(self):
+        if not self._alive:
+            return False
+        root = self.get_root()
+        width = root.get_width() if root is not None else self.get_width()
+        # do not decide before the window is mapped: hiding the labels shrinks
+        # the bar so much that the next measurement would keep them hidden
+        if width > 0:
+            wide = width >= 640
+            for label in self.labels.values():
+                label.set_visible(wide)
+        return True
+
+    def _on_toggled(self, button, name):
+        if self._syncing or not button.get_active():
+            return
+        self.stack.set_visible_child_name(name)
+
+    def _sync(self, *_):
+        name = self.stack.get_visible_child_name()
+        button = self.buttons.get(name)
+        if button is None or button.get_active():
+            return
+        self._syncing = True
+        try:
+            button.set_active(True)
+        finally:
+            self._syncing = False
 
 
 def round_rect(cr, x, y, w, h, r):
@@ -367,6 +453,7 @@ def page_heading(title, subtitle):
     box.set_margin_bottom(2)
     big = Gtk.Label(label=title, xalign=0)
     big.add_css_class("page-title")
+    big.set_wrap(True)
     box.append(big)
     sub = Gtk.Label(label=subtitle, xalign=0)
     sub.add_css_class("page-sub")
@@ -623,15 +710,19 @@ class KeyboardPage(Gtk.ScrolledWindow):
                 icon.set_hex(self.st["rgb"]["color"])
                 row.append(icon)
                 txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+                txt.set_hexpand(True)
                 lbl = Gtk.Label(label=tr("rgb." + key), xalign=0)
                 lbl.add_css_class("section")
+                lbl.set_wrap(True)
                 txt.append(lbl)
                 h = Gtk.Label(label=hints[key], xalign=0)
                 h.add_css_class("note")
+                h.set_wrap(True)
                 txt.append(h)
                 row.append(txt)
                 check = Gtk.Image.new_from_icon_name("object-select-symbolic")
                 check.add_css_class("check")
+                check.set_valign(Gtk.Align.CENTER)
                 row.append(check)
                 btn.set_child(row)
                 if prev is not None:
@@ -761,10 +852,13 @@ class FanRow(Gtk.Box):
 
         top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        names.set_hexpand(True)
         self.name = Gtk.Label(label="", xalign=0)
         self.name.add_css_class("section")
+        self.name.set_wrap(True)
         self.info = Gtk.Label(label="", xalign=0)
         self.info.add_css_class("note")
+        self.info.set_wrap(True)
         names.append(self.name)
         names.append(self.info)
         top.append(names)
@@ -774,6 +868,7 @@ class FanRow(Gtk.Box):
         self.temp = Gtk.Label(label="—", xalign=1)
         self.temp.add_css_class("temp")
         self.temp.add_css_class("value")
+        self.temp.set_valign(Gtk.Align.START)
         top.append(self.temp)
         self.append(top)
 
@@ -885,6 +980,7 @@ class FansPage(Gtk.ScrolledWindow):
         board.append(c)
         head = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         lbls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        lbls.set_hexpand(True)
         lbls.append(title_label(tr("fans.curve")))
         lbls.append(dim_label(tr("fans.curve_hint")))
         head.append(lbls)
@@ -893,6 +989,7 @@ class FansPage(Gtk.ScrolledWindow):
         head.append(sp)
         self.curve_state = Gtk.Label(label=tr("fans.our_curve"))
         self.curve_state.add_css_class("note")
+        self.curve_state.set_valign(Gtk.Align.CENTER)
         head.append(self.curve_state)
         self.curve_switch = Gtk.Switch()
         self.curve_switch.set_valign(Gtk.Align.CENTER)
@@ -1074,20 +1171,22 @@ class PowerPage(Gtk.ScrolledWindow):
             image = Gtk.Image.new_from_icon_name(icon)
             image.set_pixel_size(22)
             image.add_css_class("note")
+            image.set_valign(Gtk.Align.START)
             row.append(image)
-            texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+            texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+            texts.set_hexpand(True)
             title = Gtk.Label(label=tr("power." + key), xalign=0)
             title.add_css_class("section")
+            title.set_wrap(True)
             texts.append(title)
             hint = Gtk.Label(label=tr("power." + key + "_hint"), xalign=0)
             hint.add_css_class("note")
+            hint.set_wrap(True)
             texts.append(hint)
             row.append(texts)
-            fill = Gtk.Box()
-            fill.set_hexpand(True)
-            row.append(fill)
             check = Gtk.Image.new_from_icon_name("object-select-symbolic")
             check.add_css_class("check")
+            check.set_valign(Gtk.Align.CENTER)
             row.append(check)
             button.set_child(row)
             if previous is not None:
@@ -1105,7 +1204,8 @@ class PowerPage(Gtk.ScrolledWindow):
         gpu_card.append(dim_label(tr("power.gpu_hint")))
         self.gpu_missing = dim_label(tr("power.gpu_missing"))
         gpu_card.append(self.gpu_missing)
-        self.gpu_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.gpu_row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         self.gpu_modes = linked_box()
         self.gpu_toggles = {}
         previous = None
@@ -1121,16 +1221,20 @@ class PowerPage(Gtk.ScrolledWindow):
             self.gpu_modes.append(button)
             self.gpu_toggles[mhz] = button
             previous = button
-        self.gpu_row.append(self.gpu_modes)
+        line.append(self.gpu_modes)
         unit = Gtk.Label(label="МГц" if i18n.language() == "ru" else "MHz")
         unit.add_css_class("note")
-        self.gpu_row.append(unit)
+        unit.set_valign(Gtk.Align.CENTER)
+        line.append(unit)
+        self.gpu_row.append(line)
         self.gpu_now = dim_label("")
         self.gpu_row.append(self.gpu_now)
         gpu_card.append(self.gpu_row)
 
         self.gpu_access = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        self.gpu_access.append(dim_label(tr("power.need_access")))
+        access_text = dim_label(tr("power.need_access"))
+        access_text.set_hexpand(True)
+        self.gpu_access.append(access_text)
         allow = Gtk.Button(label=tr("setup.button"))
         allow.add_css_class("suggested-action")
         allow.connect("clicked", lambda *_: win.ask_access())
@@ -1259,6 +1363,7 @@ class MainWindow(Gtk.ApplicationWindow):
         self.set_default_size(1060, 830)
         self.set_size_request(420, 520)
         self._grant_proc = None
+        self._access_dialog = None
         self._mtime = state_mtime()
         self._initial_page = initial_page
         self._accent = ""
@@ -1288,9 +1393,8 @@ class MainWindow(Gtk.ApplicationWindow):
         self.header = Gtk.HeaderBar()
         self.stack = Gtk.Stack()
         self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
-        self.switcher = Gtk.StackSwitcher()
-        self.switcher.set_stack(self.stack)
-        self.header.set_title_widget(self.switcher)
+        self.tabs = TabBar(self.stack)
+        self.header.set_title_widget(self.tabs)
         menu = Gio.Menu()
         langs = Gio.Menu()
         langs.append(tr("lang.system"), "app.lang('')")
@@ -1369,6 +1473,7 @@ class MainWindow(Gtk.ApplicationWindow):
             ".hero { background-image: linear-gradient(128deg, %(a26)s, rgba(0, 0, 0, 0) 62%%);"
             " border-color: %(a34)s; }\n"
             ".effect:checked { background-color: %(a30)s; border-color: %(a50)s; }\n"
+            ".tab:checked { background-color: %(a30)s; }\n"
             ".modes button:checked { background-color: %(a42)s; }\n"
             "switch:checked, scale > trough > highlight { background-color: %(bg)s; }\n"
             "button.suggested-action { background-color: %(bg)s; color: %(fg)s; }\n"
@@ -1409,14 +1514,39 @@ class MainWindow(Gtk.ApplicationWindow):
     def ask_access(self):
         if self._grant_proc is not None and self._grant_proc.poll() is None:
             return
-        argv = grant.grant_command()
-        if not argv:
+        if self._access_dialog is not None:
+            self._access_dialog.present()
+            return
+        dialog = Adw.MessageDialog(transient_for=self,
+                                   heading=tr("setup.ask_title"),
+                                   body=tr("setup.ask_body"))
+        dialog.add_response("cancel", tr("setup.cancel"))
+        dialog.add_response("allow", tr("setup.allow"))
+        dialog.set_response_appearance("allow", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("allow")
+        dialog.set_close_response("cancel")
+        dialog.connect("response", self._on_access_response)
+        self._access_dialog = dialog
+        dialog.present()
+
+    def _on_access_response(self, dialog, response):
+        self._access_dialog = None
+        dialog.destroy()
+        if response == "allow":
+            self._start_grant()
+
+    def _start_grant(self):
+        command = grant.grant_command()
+        if not command:
             self.toast_msg(tr("setup.manual"))
             return
+        argv, env = command
         self.toast_msg(tr("setup.working"))
         try:
-            self._grant_proc = subprocess.Popen(argv, stdout=subprocess.PIPE,
-                                                stderr=subprocess.PIPE, text=True)
+            self._grant_proc = subprocess.Popen(argv, env=env,
+                                                stdout=subprocess.DEVNULL,
+                                                stderr=subprocess.DEVNULL,
+                                                text=True)
         except Exception:
             self.toast_msg(tr("setup.manual"))
             return
@@ -1432,7 +1562,7 @@ class MainWindow(Gtk.ApplicationWindow):
         if rc == 0:
             self.toast_msg(tr("setup.done"))
         elif rc in (126, 127):
-            self.toast_msg(tr("setup.cancelled"))
+            self.toast_msg(tr("setup.manual"))
         else:
             self.toast_msg(tr("setup.failed"))
         self.kb_page.refresh()

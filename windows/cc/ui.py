@@ -1421,8 +1421,9 @@ class Window(QWidget):
         row.addWidget(unit)
         self.gpu_now = QLabel("")
         self.gpu_now.setObjectName("note")
-        row.addWidget(self.gpu_now, 1)
+        self.gpu_now.setWordWrap(True)
         gpu_card.body.addWidget(self.gpu_row)
+        gpu_card.body.addWidget(self.gpu_now)
         lay.addWidget(gpu_card)
 
         help_card = card("tile", spacing=8, margins=(18, 16, 18, 16))
