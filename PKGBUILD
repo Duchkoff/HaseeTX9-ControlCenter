@@ -1,7 +1,7 @@
 # Arch Linux / AUR recipe for the standalone app.
 #   makepkg -si
 pkgname=haseetx9-controlcenter
-pkgver=1.6.1
+pkgver=1.6.2
 pkgrel=1
 pkgdesc="Hasee TX9 Control Center: keyboard backlight, effects and per-fan control for the Hasee TX9 (Clevo/TUXEDO)"
 arch=('any')

@@ -20,8 +20,8 @@ from PySide6.QtGui import (QActionGroup, QColor, QConicalGradient, QFont,
                            QIcon, QLinearGradient, QPainter, QPainterPath,
                            QPen, QRadialGradient)
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QDialog, QFrame,
-                               QHBoxLayout, QLabel, QMenu, QMessageBox,
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QDialog,
+                               QFrame, QHBoxLayout, QLabel, QMenu, QMessageBox,
                                QPushButton, QScrollArea, QSizePolicy, QSlider,
                                QStackedWidget, QSystemTrayIcon, QToolButton,
                                QVBoxLayout, QWidget)
@@ -43,7 +43,6 @@ PRESETS = (
 EFFECTS = ("static", "rainbow", "breathe")
 # the firmware profile -> the i18n key of its name, in the order the page shows
 PROFILE_KEYS = ((0, "quiet"), (1, "eco"), (3, "standard"), (2, "performance"))
-GPU_CHOICES = (0, 1800, 1500, 1200, 900)
 
 
 def resource(*parts):
@@ -1363,6 +1362,7 @@ class Window(QWidget):
         mode_card.body.addWidget(section_label(self.tr("power.mode")))
         mode_card.body.addWidget(note_label(self.tr("power.mode_hint")))
         self.profile_buttons = {}
+        self.watts = {}
         group = QButtonGroup(self)
         group.setExclusive(True)
         for profile, key in PROFILE_KEYS:
@@ -1377,10 +1377,19 @@ class Window(QWidget):
             title = QLabel(self.tr("power." + key))
             title.setObjectName("section")
             hint = note_label(self.tr("power." + key + "_hint"))
-            for widget in (title, hint):
+            watts = QLabel("")
+            watts.setObjectName("note")
+            watts.setVisible(False)
+            bottom = QHBoxLayout()
+            bottom.setContentsMargins(0, 0, 0, 0)
+            bottom.setSpacing(10)
+            bottom.addWidget(hint, 1)
+            bottom.addWidget(watts, 0)
+            for widget in (title, hint, watts):
                 widget.setAttribute(Qt.WA_TransparentForMouseEvents)
             box.addWidget(title)
-            box.addWidget(hint)
+            box.addLayout(bottom)
+            self.watts[profile] = watts
             group.addButton(button)
             button.clicked.connect(lambda _=False, p=profile: self._set_profile(p))
             self.profile_buttons[profile] = button
@@ -1401,28 +1410,34 @@ class Window(QWidget):
         self.gpu_row = QWidget()
         row = QHBoxLayout(self.gpu_row)
         row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(8)
-        self.gpu_buttons = {}
-        gpu_group = QButtonGroup(self)
-        gpu_group.setExclusive(True)
-        for mhz in GPU_CHOICES:
-            button = QPushButton("∞" if mhz == 0 else str(mhz))
-            button.setObjectName("segBtn")
-            button.setCheckable(True)
-            button.setCursor(Qt.PointingHandCursor)
-            if mhz == 0:
-                button.setToolTip(self.tr("power.gpu_none"))
-            gpu_group.addButton(button)
-            button.clicked.connect(lambda _=False, m=mhz: self._set_gpu_cap(m))
-            self.gpu_buttons[mhz] = button
-            row.addWidget(button)
-        unit = QLabel("МГц" if self.lang == "ru" else "MHz")
-        unit.setObjectName("note")
-        row.addWidget(unit)
+        row.setSpacing(12)
+        # the range follows the card instead of a fixed list
+        self._gpu = gpu_info()
+        top = int(((self._gpu or {}).get("max") or 1800) // 50 * 50)
+        low = min(900, max(400, top - 400))
+        self.gpu_top, self.gpu_low = top, low
+        self._syncing_gpu = True
+        self.gpu_scale = QSlider(Qt.Horizontal)
+        self.gpu_scale.setRange(low, top)
+        self.gpu_scale.setSingleStep(50)
+        self.gpu_scale.setPageStep(100)
+        self.gpu_scale.setToolTip(self.tr("power.gpu_cap"))
+        self.gpu_scale.valueChanged.connect(self._on_gpu_value)
+        self.gpu_scale.sliderReleased.connect(self._push_gpu)
+        row.addWidget(self.gpu_scale, 1)
+        self.gpu_value = QLabel("")
+        self.gpu_value.setObjectName("section")
+        self.gpu_value.setMinimumWidth(90)
+        self.gpu_value.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        row.addWidget(self.gpu_value, 0)
+        self.gpu_off = QCheckBox(self.tr("power.gpu_none"))
+        self.gpu_off.setObjectName("note")
+        self.gpu_off.toggled.connect(self._on_gpu_off)
+        gpu_card.body.addWidget(self.gpu_row)
+        gpu_card.body.addWidget(self.gpu_off)
         self.gpu_now = QLabel("")
         self.gpu_now.setObjectName("note")
         self.gpu_now.setWordWrap(True)
-        gpu_card.body.addWidget(self.gpu_row)
         gpu_card.body.addWidget(self.gpu_now)
         lay.addWidget(gpu_card)
 
@@ -1440,8 +1455,8 @@ class Window(QWidget):
             help_card.body.addLayout(line)
         lay.addWidget(help_card)
 
-        self._gpu = gpu_info()
         self._gpu_at = time.monotonic()
+        self._syncing_gpu = False
         self._sync_power_ui()
         lay.addStretch(1)
 
@@ -1460,8 +1475,17 @@ class Window(QWidget):
         self.power_now.setText(self.tr("power.current") % self.tr(
             "power." + self._profile_key(profile)))
         cap = int(self.state["power"].get("gpu_max") or 0)
-        for value, button in getattr(self, "gpu_buttons", {}).items():
-            button.setChecked(value == cap)
+        self._syncing_gpu = True
+        try:
+            if cap > 0:
+                self.gpu_off.setChecked(False)
+                self.gpu_scale.setValue(min(max(cap, self.gpu_low), self.gpu_top))
+            else:
+                self.gpu_off.setChecked(True)
+        finally:
+            self._syncing_gpu = False
+        self._show_gpu_value()
+        self._show_watts()
         if getattr(self, "_gpu", None):
             self.gpu_missing.setVisible(False)
             self.gpu_row.setVisible(True)
@@ -1470,6 +1494,39 @@ class Window(QWidget):
         else:
             self.gpu_missing.setVisible(True)
             self.gpu_row.setVisible(False)
+
+    def _show_gpu_value(self):
+        if self.gpu_off.isChecked():
+            self.gpu_scale.setEnabled(False)
+            self.gpu_value.setText(self.tr("power.gpu_none"))
+        else:
+            self.gpu_scale.setEnabled(True)
+            self.gpu_value.setText(
+                self.tr("power.gpu_mhz") % int(self.gpu_scale.value()))
+
+    def _show_watts(self):
+        """the pair each mode really gives, as learned on a Linux build"""
+        known = self.state["power"].get("known") or {}
+        for profile, label in getattr(self, "watts", {}).items():
+            pair = known.get(str(profile))
+            if pair:
+                label.setText(self.tr("power.watts") % (int(pair[0]), int(pair[1])))
+                label.setVisible(True)
+            else:
+                label.setVisible(False)
+
+    def _on_gpu_value(self, _value):
+        self._show_gpu_value()
+
+    def _on_gpu_off(self, checked):
+        self._show_gpu_value()
+        if getattr(self, "_syncing_gpu", False):
+            return
+        self._set_gpu_cap(0 if checked else int(self.gpu_scale.value()))
+
+    def _push_gpu(self):
+        if not self.gpu_off.isChecked() and not self._syncing_gpu:
+            self._set_gpu_cap(int(self.gpu_scale.value()))
 
     def _apply_power(self):
         """put the saved mode and cap back after the app starts"""

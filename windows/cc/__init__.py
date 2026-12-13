@@ -1,5 +1,5 @@
 """Hasee TX9 Control Center for Windows 10/11."""
 
-__version__ = "1.6.1"
+__version__ = "1.6.2"
 APP_NAME = "Hasee TX9 Control Center"
 APP_ID = "dev.haseetx9.ControlCenter"

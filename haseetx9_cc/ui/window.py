@@ -1113,16 +1113,17 @@ class FansPage(Gtk.ScrolledWindow):
 class PowerPage(Gtk.ScrolledWindow):
     """the firmware power modes and the NVIDIA clock cap, on one page"""
 
-    # the order the page shows; the value is what goes to the helper
-    GPU_CHOICES = (0, 1800, 1500, 1200, 900)
-
     def __init__(self, win):
         super().__init__()
         self.win = win
         self.st = core.load_state()
         self._setting = False
-        self._gpu = None
-        self._gpu_at = 0.0
+        try:
+            self._gpu = power.nvidia()
+        except Exception:
+            self._gpu = None
+        self._gpu_at = time.monotonic() if self._gpu else 0.0
+        self._gpu_timeout = 0
         self.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.set_vexpand(True)
 
@@ -1158,6 +1159,7 @@ class PowerPage(Gtk.ScrolledWindow):
         modes.append(title_label(tr("power.mode")))
         modes.append(dim_label(tr("power.mode_hint")))
         self.toggles = {}
+        self.watts = {}
         previous = None
         for profile, key, icon in (
                 (0, "quiet", "power-profile-power-saver-symbolic"),
@@ -1184,6 +1186,12 @@ class PowerPage(Gtk.ScrolledWindow):
             hint.set_wrap(True)
             texts.append(hint)
             row.append(texts)
+            watts = Gtk.Label(xalign=1)
+            watts.add_css_class("note")
+            watts.set_valign(Gtk.Align.CENTER)
+            watts.set_visible(False)
+            row.append(watts)
+            self.watts[profile] = watts
             check = Gtk.Image.new_from_icon_name("object-select-symbolic")
             check.add_css_class("check")
             check.set_valign(Gtk.Align.CENTER)
@@ -1205,28 +1213,43 @@ class PowerPage(Gtk.ScrolledWindow):
         self.gpu_missing = dim_label(tr("power.gpu_missing"))
         gpu_card.append(self.gpu_missing)
         self.gpu_row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        self.gpu_modes = linked_box()
-        self.gpu_toggles = {}
-        previous = None
-        for mhz in self.GPU_CHOICES:
-            label = "∞" if mhz == 0 else str(mhz)
-            button = Gtk.ToggleButton(label=label)
-            button.set_tooltip_text(
-                tr("power.gpu_none") if mhz == 0 else
-                "%d %s" % (mhz, "МГц" if i18n.language() == "ru" else "MHz"))
-            if previous is not None:
-                button.set_group(previous)
-            button.connect("toggled", self._on_gpu, mhz)
-            self.gpu_modes.append(button)
-            self.gpu_toggles[mhz] = button
-            previous = button
-        line.append(self.gpu_modes)
-        unit = Gtk.Label(label="МГц" if i18n.language() == "ru" else "MHz")
-        unit.add_css_class("note")
-        unit.set_valign(Gtk.Align.CENTER)
-        line.append(unit)
+
+        # the range follows the card: the 3070 Laptop tops out at 2100 MHz, so
+        # a fixed list of caps cut it below what it can actually do
+        top = int(((self._gpu or {}).get("max") or 1800) // 50 * 50)
+        low = min(900, max(400, top - 400))
+        self.gpu_low, self.gpu_top = low, top
+
+        line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        self.gpu_scale = Gtk.Scale.new_with_range(
+            Gtk.Orientation.HORIZONTAL, low, top, 50)
+        self.gpu_scale.set_digits(0)
+        self.gpu_scale.set_draw_value(False)
+        self.gpu_scale.set_hexpand(True)
+        self.gpu_scale.set_valign(Gtk.Align.CENTER)
+        self.gpu_scale.set_tooltip_text(tr("power.gpu_cap"))
+        self.gpu_scale.connect("value-changed", self._on_gpu_scale)
+        self.gpu_scale.add_mark(low, Gtk.PositionType.BOTTOM, str(low))
+        self.gpu_scale.add_mark(top, Gtk.PositionType.BOTTOM, str(top))
+        line.append(self.gpu_scale)
+        self.gpu_value = Gtk.Label(xalign=1)
+        self.gpu_value.add_css_class("section")
+        self.gpu_value.set_width_chars(8)
+        self.gpu_value.set_valign(Gtk.Align.CENTER)
+        line.append(self.gpu_value)
         self.gpu_row.append(line)
+
+        off_line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        off_text = Gtk.Label(label=tr("power.gpu_none"), xalign=0)
+        off_text.add_css_class("note")
+        off_text.set_hexpand(True)
+        off_line.append(off_text)
+        self.gpu_off = Gtk.Switch()
+        self.gpu_off.set_valign(Gtk.Align.CENTER)
+        self.gpu_off.connect("notify::active", self._on_gpu_off)
+        off_line.append(self.gpu_off)
+        self.gpu_row.append(off_line)
+
         self.gpu_now = dim_label("")
         self.gpu_row.append(self.gpu_now)
         gpu_card.append(self.gpu_row)
@@ -1268,10 +1291,18 @@ class PowerPage(Gtk.ScrolledWindow):
             if profile in self.toggles:
                 self.toggles[profile].set_active(True)
             cap = int(self.st["power"].get("gpu_max") or 0)
-            if cap in self.gpu_toggles:
-                self.gpu_toggles[cap].set_active(True)
+            if cap > 0:
+                self.gpu_off.set_active(False)
+                self.gpu_scale.set_value(min(max(cap, self.gpu_low), self.gpu_top))
+            else:
+                self.gpu_off.set_active(True)
+                # park the handle at the ceiling: turning the cap back on
+                # starts from the highest clock, not from the lowest
+                self.gpu_scale.set_value(self.gpu_top)
         finally:
             self._setting = False
+        self._show_gpu_value()
+        self._show_watts()
 
     def reload(self):
         self.st = core.load_state()
@@ -1291,6 +1322,16 @@ class PowerPage(Gtk.ScrolledWindow):
         if limits:
             self.now.set_text(tr("power.now") % (limits["pl1"], limits["pl2"]))
             self.now.set_visible(True)
+            # the first look at a mode is enough to remember its real limits,
+            # but only when this window did apply the mode itself
+            profile = self.st["power"].get("profile", 3)
+            known = self.st["power"].setdefault("known", {})
+            if (self.st["power"].get("chosen") is True
+                    and getattr(self.win, "_power_ok", False)
+                    and str(profile) not in known):
+                known[str(profile)] = [limits["pl1"], limits["pl2"]]
+                core.save_state(self.st)
+                self._show_watts()
         else:
             self.now.set_text(tr("power.no_rapl"))
             self.now.set_visible(True)
@@ -1306,6 +1347,11 @@ class PowerPage(Gtk.ScrolledWindow):
             return
         self.gpu_missing.set_visible(False)
         self.gpu_row.set_visible(True)
+        # another card may report another ceiling: follow it
+        top = int(self._gpu["max"] // 50 * 50)
+        if top > self.gpu_top:
+            self.gpu_top = top
+            self.gpu_scale.get_adjustment().set_upper(top)
         self.gpu_now.set_text(tr("power.gpu_now") % (self._gpu["now"], self._gpu["max"]))
         cap = int(self.st["power"].get("gpu_max") or 0)
         self.gpu_access.set_visible(not power.helper_ready() and cap > 0)
@@ -1329,14 +1375,49 @@ class PowerPage(Gtk.ScrolledWindow):
             return
         self.win.toast_msg(tr("power.applied"))
         GLib.timeout_add(300, self._refresh_status)
+        self._learn(profile)
 
     def _refresh_status(self):
         self.refresh()
         return False
 
-    def _on_gpu(self, button, mhz):
-        if self._setting or not button.get_active():
+    # ---------- graphics card ----------
+    def _show_gpu_value(self):
+        """the number next to the slider, or "no cap" when the switch is on"""
+        board = tr("power.gpu_mhz")
+        if self.gpu_off.get_active():
+            self.gpu_scale.set_sensitive(False)
+            self.gpu_value.set_text(tr("power.gpu_none"))
             return
+        self.gpu_scale.set_sensitive(True)
+        self.gpu_value.set_text(board % int(self.gpu_scale.get_value()))
+
+    def _on_gpu_scale(self, scale):
+        self._show_gpu_value()
+        if self._setting or self.gpu_off.get_active():
+            return
+        # apply once the hand stops, not on every pixel of the drag
+        if self._gpu_timeout:
+            GLib.source_remove(self._gpu_timeout)
+        self._gpu_timeout = GLib.timeout_add(400, self._push_gpu)
+
+    def _on_gpu_off(self, switch, _param):
+        if self._setting:
+            return
+        self._show_gpu_value()
+        if self._gpu_timeout:
+            GLib.source_remove(self._gpu_timeout)
+            self._gpu_timeout = 0
+        cap = 0 if switch.get_active() else int(self.gpu_scale.get_value())
+        self._apply_gpu_cap(cap)
+
+    def _push_gpu(self):
+        self._gpu_timeout = 0
+        if not self.gpu_off.get_active():
+            self._apply_gpu_cap(int(self.gpu_scale.get_value()))
+        return False
+
+    def _apply_gpu_cap(self, mhz):
         self.st["power"]["gpu_max"] = mhz
         self._save()
         if not power.helper_ready():
@@ -1347,6 +1428,34 @@ class PowerPage(Gtk.ScrolledWindow):
         ok, _why = power.set_gpu_max(mhz)
         self.win.toast_msg(tr("power.gpu_applied") if ok else tr("power.failed"))
         self.refresh()
+
+    # ---------- watts learned from this machine ----------
+    def _show_watts(self):
+        """each mode gets the pair the firmware really gave, once measured.
+
+        The numbers belong to the firmware and the CPU, so they are learned
+        here instead of being written into the code for one laptop.
+        """
+        known = self.st["power"].get("known") or {}
+        for profile, label in self.watts.items():
+            pair = known.get(str(profile))
+            if pair:
+                label.set_text(tr("power.watts") % (int(pair[0]), int(pair[1])))
+                label.set_visible(True)
+            else:
+                label.set_visible(False)
+
+    def _learn(self, profile, attempt=0):
+        """record what the firmware set; the EC needs a moment to apply it"""
+        limits = power.rapl_limits()
+        known = self.st["power"].setdefault("known", {})
+        if limits and known.get(str(profile)) != [limits["pl1"], limits["pl2"]]:
+            known[str(profile)] = [limits["pl1"], limits["pl2"]]
+            core.save_state(self.st)
+            self._show_watts()
+        if attempt < 3 and profile == self.st["power"].get("profile"):
+            GLib.timeout_add(900, self._learn, profile, attempt + 1)
+        return False
 
 
 def state_mtime():
@@ -1379,10 +1488,11 @@ class MainWindow(Gtk.ApplicationWindow):
 
         self._install_actions()
         self._build(initial_page)
+        self._power_ok = False
         try:
-            power.apply_state(core.load_state())
+            self._power_ok = not power.apply_state(core.load_state())
         except Exception:
-            pass
+            self._power_ok = False
         self.set_accent(core.load_state()["rgb"]["color"])
         GLib.timeout_add(1200, self._tick)
 
@@ -1401,8 +1511,8 @@ class MainWindow(Gtk.ApplicationWindow):
         langs.append(tr("lang.ru"), "app.lang('ru')")
         langs.append(tr("lang.en"), "app.lang('en')")
         menu.append_submenu(tr("lang.menu"), langs)
-        menu.append(tr("app.about"), "app.about")
-        menu.append(tr("app.quit"), "app.quit")
+        menu.append(tr("win.about"), "win.about")
+        menu.append(tr("win.quit"), "win.quit")
         mb = Gtk.MenuButton()
         mb.set_icon_name("open-menu-symbolic")
         mb.set_menu_model(menu)
@@ -1569,9 +1679,9 @@ class MainWindow(Gtk.ApplicationWindow):
         self.fan_page.refresh()
         if rc == 0:
             try:
-                power.apply_state(core.load_state())
+                self._power_ok = not power.apply_state(core.load_state())
             except Exception:
-                pass
+                self._power_ok = False
         self.power_page.reload()
         return False
 
