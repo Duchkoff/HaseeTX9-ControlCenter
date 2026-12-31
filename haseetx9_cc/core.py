@@ -62,7 +62,8 @@ DEFAULT_CURVE = [[35, 0], [45, 25], [55, 35], [65, 50], [75, 65], [85, 82], [95,
 
 def default_state():
     return {
-        "rgb": {"on": True, "brightness": 80, "color": DEFAULT_COLOR, "mode": "static"},
+        "rgb": {"on": True, "brightness": 80, "color": DEFAULT_COLOR, "mode": "static",
+                "idle_off": 0},
         "fans": {"enabled": True, "curve": [list(p) for p in DEFAULT_CURVE],
                  "fans": [{"auto": True, "speed": 45} for _ in range(3)]},
         # the firmware power profile and the NVIDIA clock cap (0 = no cap);
@@ -128,6 +129,10 @@ def load_state():
     except Exception:
         rgb["brightness"] = 80
     rgb["on"] = rgb.get("on") is not False
+    try:
+        rgb["idle_off"] = max(0, min(86400, int(rgb.get("idle_off", 0) or 0)))
+    except Exception:
+        rgb["idle_off"] = 0
     fans = st["fans"]
     fans["enabled"] = fans.get("enabled") is not False
     fans["curve"] = clean_curve(fans.get("curve"))
@@ -295,6 +300,95 @@ def access_ok():
     return True
 
 
+def led_quirk(zones, modef):
+    """True for the Clevo single-zone RGB keyboard whose driver lowers red and blue.
+
+    clevo_leds.h multiplies red by 180/255 and blue by 200/255 for
+    CLEVO_KB_BACKLIGHT_TYPE_1_ZONE_RGB before sending the colour to the EC.
+    A single-zone Clevo RGB keyboard is the only one with brightness 0..255 and
+    no firmware effect file; the Uniwill one-zone keyboard uses 0..4 instead.
+    """
+    if len(zones) != 1 or modef:
+        return False
+    try:
+        top = int(rd(zones[0] + "/max_brightness", "255") or 255)
+    except Exception:
+        top = 255
+    return top >= 128
+
+
+def _clamp_byte(v):
+    return max(0, min(255, int(v)))
+
+
+def led_gain(color, quirk):
+    """the colour to write into multi_intensity so the firmware shows color"""
+    r, g, b = (_clamp_byte(v) for v in tuple(color)[:3])
+    if not quirk:
+        return r, g, b
+    r = min(255, (r * 255 + 90) // 180)
+    b = min(255, (b * 255 + 100) // 200)
+    return r, g, b
+
+
+def led_ungain(color, quirk):
+    """reverse led_gain for read_rgb()"""
+    r, g, b = (_clamp_byte(v) for v in tuple(color)[:3])
+    if not quirk:
+        return r, g, b
+    return min(255, (r * 180 + 127) // 255), g, min(255, (b * 200 + 127) // 255)
+
+
+def led_channels(zone):
+    """the order of the three values in a zone's multi_intensity file"""
+    names = rd(zone + "/multi_index", "red green blue").lower().split()
+    if sorted(names) == ["blue", "green", "red"]:
+        return tuple(names)
+    return ("red", "green", "blue")
+
+
+def led_wire(color, quirk, order=("red", "green", "blue")):
+    """multi_intensity values in the file's own channel order, gain-compensated"""
+    gain = led_gain(color, quirk)
+    by_name = {"red": gain[0], "green": gain[1], "blue": gain[2]}
+    return tuple(by_name.get(name, 0) for name in order)
+
+
+def live_matches(rgb, live):
+    """does the hardware still show what the saved state asks for?
+
+    A fully saturated blue cannot be represented on the Clevo one-zone
+    keyboard because the driver clamps the compensated value at 255.  Comparing
+    the raw sysfs values with the compensated state keeps the UI from replacing
+    the user's chosen colour with the clamped approximation on every refresh.
+    """
+    if not live or not live.get("color") or not live.get("intensity"):
+        return False
+    color = rgb_of(rgb.get("color", ""))
+    return tuple(live["intensity"][:3]) == led_gain(color, bool(live.get("quirk")))
+
+
+def rgb_level(rgb):
+    """0..100: 0 is off, otherwise at least 1% so "on" is visible"""
+    return 0 if rgb.get("on") is False else max(1, min(100, int(rgb.get("brightness", 80) or 0)))
+
+
+def set_led_level(level):
+    """write only the brightness of the keyboard LEDs, 0..100"""
+    zones, white, _ = find_leds()
+    level = max(0, min(100, int(level)))
+    ok = False
+    for z in zones[:1] + white[:1]:
+        top = 255
+        try:
+            top = int(rd(z + "/max_brightness", "255") or 255)
+        except Exception:
+            pass
+        if wr(z + "/brightness", int(round(level / 100.0 * top))):
+            ok = True
+    return ok
+
+
 def apply_rgb(rgb):
     """write colour and brightness; for a firmware mode, ask the driver for it"""
     zones, white, modef = find_leds()
@@ -303,8 +397,9 @@ def apply_rgb(rgb):
     mode = norm_mode(rgb.get("mode", "")) or "static"
     if mode not in mode_keys(zones, modef):
         mode = "static"
-    level = 0 if rgb.get("on") is False else max(1, min(100, int(rgb.get("brightness", 80))))
+    level = rgb_level(rgb)
     color = rgb_of(rgb.get("color", ""))
+    quirk = led_quirk(zones, modef)
     if modef and mode in CLEVO:
         wr(modef, CLEVO[mode])
     for z in zones:
@@ -315,7 +410,8 @@ def apply_rgb(rgb):
             pass
         if not wr(z + "/brightness", int(round(level / 100.0 * top))):
             return False, "permission"
-        if not wr(z + "/multi_intensity", "%d %d %d" % color):
+        wire = led_wire(color, quirk, led_channels(z))
+        if not wr(z + "/multi_intensity", "%d %d %d" % wire):
             return False, "permission"
         break
     for z in white:
@@ -351,7 +447,16 @@ def read_rgb():
         parts = rd(z + "/multi_intensity", "").split()
         if len(parts) >= 3:
             try:
-                out["color"] = hex_of(tuple(int(x) for x in parts[:3]))
+                order = led_channels(z)
+                by_name = {"red": 0, "green": 0, "blue": 0}
+                for name, value in zip(order, parts[:3]):
+                    by_name[name] = _clamp_byte(int(value))
+                raw = (by_name["red"], by_name["green"], by_name["blue"])
+                quirk = led_quirk(zones, modef)
+                out["quirk"] = quirk
+                out["intensity"] = raw
+                out["raw_color"] = hex_of(raw)
+                out["color"] = hex_of(led_ungain(raw, quirk) if quirk else raw)
             except Exception:
                 pass
     if modef:
@@ -361,6 +466,34 @@ def read_rgb():
                 if v == int(idx):
                     out["mode"] = k
     return out
+
+
+def keyboard_devices():
+    """event devices of the built-in and external keyboards, for the idle timer"""
+    paths = []
+    try:
+        with open("/proc/bus/input/devices") as f:
+            blocks = f.read().split("\n\n")
+    except Exception:
+        return paths
+    for block in blocks:
+        handlers = ""
+        for line in block.splitlines():
+            if line.startswith("H:"):
+                handlers = line.split("=", 1)[1] if "=" in line else line[2:]
+                break
+        words = handlers.split()
+        if "kbd" not in words:
+            continue
+        for word in words:
+            if re.fullmatch(r"event\d+", word):
+                paths.append("/dev/input/" + word)
+    return sorted(set(paths))
+
+
+def keyboard_readable():
+    """can the daemon read key presses to notice that the user is back?"""
+    return any(os.access(path, os.R_OK) for path in keyboard_devices())
 
 
 # ---------- the curve ----------
@@ -411,11 +544,23 @@ def snap(v):
 
 
 def step(cur, target):
-    cur, target = max(0, min(100, cur)), max(0, min(100, target))
+    """one second of fan ramping.
+
+    A fan never jumps to a high speed from a stop and never stops just because
+    the curve briefly asks for 0%: it starts at the minimum speed the firmware
+    understands (25%) and climbs or falls in small steps.  The firmware itself
+    rejects 1..24% and treats them as 25%, so a value below 25 is either 0
+    (off) or 25.
+    """
+    cur, target = max(0, min(100, int(cur))), max(0, min(100, int(target)))
     if target <= 0:
-        return 0
-    if cur <= 0 and target >= 25:
-        return target
+        if cur <= 25:
+            return 0
+        return max(25, cur - 6)
+    if target < 25:
+        target = 25
+    if cur <= 0:
+        return min(target, 25)
     if target > cur:
         return min(target, cur + 8)
     return max(target, cur - 6)

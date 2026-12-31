@@ -651,6 +651,20 @@ class KeyboardPage(Gtk.ScrolledWindow):
         c2.append(self.note)
         keep = dim_label(tr("rgb.keep_hint"))
         c2.append(keep)
+        idle_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        idle_card.add_css_class("tile")
+        idle_card.set_margin_top(6)
+        idle_card.append(title_label(tr("rgb.idle_title")))
+        idle_card.append(dim_label(tr("rgb.idle_hint")))
+        self.idle_values = [0, 15, 30, 60, 120, 300, 600, 1800]
+        self.idle_combo = Gtk.DropDown.new_from_strings([self._idle_label(v) for v in self.idle_values])
+        self.idle_combo.set_halign(Gtk.Align.START)
+        self.idle_combo.connect("notify::selected", self._on_idle)
+        idle_card.append(self.idle_combo)
+        self.idle_warn = dim_label(tr("rgb.idle_no_input"))
+        self.idle_warn.set_visible(False)
+        idle_card.append(self.idle_warn)
+        c2.append(idle_card)
         tail = Gtk.Box()
         tail.set_vexpand(True)
         c2.append(tail)
@@ -659,6 +673,15 @@ class KeyboardPage(Gtk.ScrolledWindow):
         self._apply_state_to_ui()
 
     # ---------- state -> ui ----------
+    def _idle_label(self, seconds):
+        if seconds <= 0:
+            return tr("rgb.idle_never")
+        if seconds < 60:
+            return tr("rgb.idle_sec") % seconds
+        if seconds % 60 == 0:
+            return tr("rgb.idle_min") % (seconds // 60)
+        return tr("rgb.idle_sec") % seconds
+
     def _apply_state_to_ui(self):
         st = self.st["rgb"]
         self._setting = True
@@ -670,6 +693,17 @@ class KeyboardPage(Gtk.ScrolledWindow):
             self.hex.set_text(st["color"])
             self.hex2.set_text(st["color"])
             self.wheel.set_color(*hsv_of(st["color"]))
+            cur = int(st.get("idle_off", 0) or 0)
+            values = [0, 15, 30, 60, 120, 300, 600, 1800]
+            if cur not in values:
+                values.append(cur)
+                values.sort()
+            if values != self.idle_values:
+                self.idle_values = values
+                self.idle_combo.set_model(Gtk.StringList.new([self._idle_label(v) for v in values]))
+            want_idx = values.index(cur)
+            if self.idle_combo.get_selected() != want_idx:
+                self.idle_combo.set_selected(want_idx)
             t = self.toggles.get(st["mode"])
             if t is not None and not t.get_active():
                 t.set_active(True)
@@ -677,6 +711,7 @@ class KeyboardPage(Gtk.ScrolledWindow):
             self._preview()
         finally:
             self._setting = False
+        self._update_idle_warning()
 
     def _preview(self):
         rgb = self.st["rgb"]
@@ -753,16 +788,34 @@ class KeyboardPage(Gtk.ScrolledWindow):
         self.banner.set_reveal_child(not core.writable())
         self.note.set_visible(bool(zones) and not modef)
         self._build_modes(modef if zones else "")
+        self._update_idle_warning()
         if time.monotonic() - self._wheel_user > 1.5 and time.monotonic() - self._bright_user > 1.5:
             live = core.read_rgb() or {}
-            if live.get("color") and self.st["rgb"]["mode"] == "static":
+            if (live.get("color") and self.st["rgb"]["mode"] == "static"
+                    and not core.live_matches(self.st["rgb"], live)):
                 self._setting = True
                 self.st["rgb"]["color"] = live["color"]
                 self.swatch.set_hex(live["color"])
                 self.hex.set_text(live["color"])
                 self.hex2.set_text(live["color"])
                 self.wheel.set_color(*hsv_of(live["color"]))
+                for icon in self.icons.values():
+                    icon.set_hex(live["color"])
                 self._setting = False
+
+    def _update_idle_warning(self):
+        timeout = int(self.st["rgb"].get("idle_off", 0) or 0)
+        self.idle_warn.set_visible(timeout > 0 and not core.keyboard_readable())
+
+    def _on_idle(self, dropdown, _pspec):
+        if self._setting:
+            return
+        idx = dropdown.get_selected()
+        if idx < 0 or idx >= len(self.idle_values):
+            return
+        self.st["rgb"]["idle_off"] = self.idle_values[idx]
+        self._save()
+        self._update_idle_warning()
 
     # ---------- ui -> state ----------
     def _save(self):
@@ -1511,8 +1564,8 @@ class MainWindow(Gtk.ApplicationWindow):
         langs.append(tr("lang.ru"), "win.lang('ru')")
         langs.append(tr("lang.en"), "win.lang('en')")
         menu.append_submenu(tr("lang.menu"), langs)
-        menu.append(tr("win.about"), "win.about")
-        menu.append(tr("win.quit"), "win.quit")
+        menu.append(tr("app.about"), "win.about")
+        menu.append(tr("app.quit"), "win.quit")
         mb = Gtk.MenuButton()
         mb.set_icon_name("open-menu-symbolic")
         mb.set_menu_model(menu)

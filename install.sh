@@ -69,6 +69,7 @@ pm_install() {
 have_gtk() {
   python3 - <<'EOF' >/dev/null 2>&1
 import gi
+import cairo
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw
@@ -77,10 +78,10 @@ EOF
 
 runtime_packages() {
   case "$PM" in
-    pacman) echo "gtk4 libadwaita python-gobject" ;;
-    apt-get) echo "python3-gi gir1.2-gtk-4.0 gir1.2-adw-1" ;;
-    dnf|zypper) echo "python3-gobject gtk4 libadwaita" ;;
-    apk) echo "py3-gobject3 gtk4.0 libadwaita" ;;
+    pacman) echo "gtk4 libadwaita python-gobject python-cairo" ;;
+    apt-get) echo "python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-cairo python3-gi-cairo" ;;
+    dnf|zypper) echo "python3-gobject gtk4 libadwaita python3-cairo" ;;
+    apk) echo "py3-gobject3 gtk4.0 libadwaita py3-cairo" ;;
   esac
 }
 
@@ -263,7 +264,7 @@ user_install() {
 system_install() {
   [ "$(id -u)" = 0 ] || die "run with sudo: sudo ./install.sh"
 
-  say "Checking GTK4 and libadwaita"
+  say "Checking GTK4, libadwaita and pycairo"
   if ! have_gtk; then
     [ -n "$PM" ] || die "GTK4/libadwaita are missing and no package manager was found: install $(runtime_packages)"
     say "Installing $(runtime_packages)"

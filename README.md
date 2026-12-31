@@ -48,6 +48,8 @@ Hasee TX9 (Clevo/TUXEDO barebone) on Linux and Windows.
   не умеет: на Linux радугу и дыхание рисует фоновая служба, на Windows — само окно.
   Свернули в трей — анимация продолжается.
 - Живой предпросмотр: клавиатура в окне светится выбранным цветом и эффектом.
+- **Таймер подсветки:** подсветка гаснет, если долго не нажимать клавиши, и возвращается
+  с первым нажатием (от 15 секунд до 30 минут или «Никогда»).
 - Кривая вентиляторов с редактированием мышью: тянуть точки, двойной клик — добавить,
   правый клик — убрать.
 - Каждый вентилятор отдельно: «По кривой» или «Вручную» со своей скоростью.
@@ -127,6 +129,21 @@ packaging/build.sh deb rpm    # только нужные
 `haseetx9-cc-perms.service` (udev не может менять права в `/sys`, поэтому права
 выставляет сервис при загрузке).
 
+### Переход с Clevo Control Center и других утилит
+
+- Готового импорта настроек из фирменного Clevo Control Center нет: его файлы приватные,
+  а приложение работает с тем же EC/ACPI напрямую. Профили «Тихий / Экономичный / Обычный /
+  Производительный» соответствуют тем же режимам прошивки, а цвет, яркость, эффект и кривую
+  вентиляторов нужно один раз выставить здесь — они сохранятся в `state.json`.
+- При первом запуске, если своего `state.json` ещё нет, приложение само подхватывает старые
+  конфиги `~/.config/darkshadow-hw/state.json` и `~/.config/rice/{rgb,fans}.json`.
+- Перед использованием отключите или удалите фирменный Clevo Control Center и его службы,
+  а также другие демоны подсветки/вентиляторов (`rice-rgb`, `rice-fans`,
+  `tuxedo-control-center` и подобные): два процесса будут перетягивать железо, отсюда
+  скачки вентиляторов и мигание подсветки. На Windows закройте Clevo Control Center и
+  уберите его из автозапуска; на Linux проверьте, что `rice-desktop` не поднимает
+  `rice-rgb`/`rice-fans` при входе.
+
 ### Режимы и видеокарта
 
 Страница **«Режимы»** — это те же профили, что переключает BIOS/Clevo Control Center.
@@ -157,6 +174,12 @@ packaging/build.sh deb rpm    # только нужные
 `/etc/sudoers.d/haseetx9-cc`. Хелпер понимает только `gpu <число>` (400–3000 МГц, либо
 `0` — снять ограничение) и ничего больше запустить не может. Удаление приложения
 (`install.sh --uninstall` или пакета) убирает и хелпер, и строку sudoers.
+
+На Windows (и на Linux, если пользуетесь ограничением частоты) не запускайте одновременно
+MSI Afterburner с активным управлением частотой/разгоном GPU: Afterburner и `nvidia-smi -lgc`
+будут перезаписывать настройки друг друга. Если ограничиваете частоту здесь, закройте
+Afterburner и отключите его автозапуск либо снимите в нём управление GPU. Сам `nvidia-smi`
+с драйвером NVIDIA не конфликтует — только с другими утилитами разгона.
 
 ## Linux: командная строка
 
@@ -191,8 +214,17 @@ bind = $mainMod, F10, exec, haseetx9-controlcenter --toggle
   `/sys/class/leds/*kbd_backlight*` с `multi_intensity` (R G B).
 - Вентиляторы — `/dev/tuxedo_io` из `tuxedo_io`, те же ioctl, что в `tuxedo_io_ioctl.h`.
   Если драйвера нет, приложение пробует обычный `hwmon` с `pwm*`.
-- Фоновый процесс раз в секунду читает `state.json` и применяет кривую, а для радуги и дыхания
-  перекрашивает `multi_intensity` ~11 раз в секунду.
+- Фоновый процесс раз в секунду читает `state.json` и применяет кривую (записывает скорость
+  только при изменении и обновляет раз в 5 секунд), а для радуги и дыхания перекрашивает
+  `multi_intensity` ~11 раз в секунду.
+- У одно-зоновой клавиатуры Clevo драйвер занижает красный и синий каналы (180/255 и
+  200/255). Приложение заранее компенсирует это в `multi_intensity` для статичного цвета
+  и каждого кадра анимации, поэтому оттенок и яркость совпадают с выбранными; чистые
+  красный и синий упираются в предел прошивки (180 и 200 из 255).
+- Таймер подсветки читает нажатия клавиш из `/dev/input/event*` (устройства с обработчиком
+  `kbd`). Нужно чтение этих файлов — обычно пользователь уже в группе `input`; если нет,
+  выполните `sudo usermod -aG input $USER` и перезайдите в сессию. Без доступа таймер не
+  включается, а в окне показывается предупреждение.
 - При первом запуске настройки подхватываются из старых конфигов, если они есть
   (`~/.config/darkshadow-hw/state.json` или `~/.config/rice/{rgb,fans}.json`).
 
@@ -205,7 +237,8 @@ bind = $mainMod, F10, exec, haseetx9-controlcenter --toggle
   а не приложения. Обычное `linux-cachyos` работает.
 - Не запускайте одновременно с другим демоном подсветки/вентиляторов: два процесса будут
   перетягивать железо на себя. Для Hasee TX9 Control Center держите
-  `haseetx9-controlcenter --daemon`, для старой оболочки — её собственные `rice-rgb` / `rice-fans`.
+  `haseetx9-controlcenter --daemon`; `rice-rgb` / `rice-fans` (в том числе автозапуск из
+  `rice-desktop`) и фирменный Clevo Control Center должны быть отключены на время его работы.
 - Flatpak не поддерживается: песочница не даёт доступ к `/dev/tuxedo_io` и `/sys`.
 
 ## Windows 10/11
@@ -243,11 +276,17 @@ the colour you pick. The **Modes** page holds four firmware profiles — Quiet, 
 Performance — which set the processor power limits (PL1 / PL2) in the EC, so they work with the
 window closed, plus a cap for the NVIDIA graphics clock via `nvidia-smi`. The interface speaks
 Russian and English — switch it in **⋮ → Language**;
-the choice is saved. State lives in `~/.config/haseetx9-cc/state.json` and is kept applied by
-a small systemd user service. One-time permission setup is a button in the window (it asks for
+the choice is saved. An idle backlight timer turns the keyboard light off when no keys are
+pressed and brings it back on the first key (15 s to 30 min, or Never). State lives in
+`~/.config/haseetx9-cc/state.json` and is kept applied by a small systemd user service. One-time permission setup is a button in the window (it asks for
 the administrator password in its own window and installs a udev rule plus a oneshot service).
 The same setup adds a tiny root helper and one sudoers line for the GPU clock cap; purge removes
-both.
+both. Close Clevo Control Center, MSI Afterburner and other RGB/fan daemons while this app owns
+the hardware: they fight over the same EC, fans and GPU clock lock. Settings are imported only
+from this app's old configs (`~/.config/darkshadow-hw/state.json`,
+`~/.config/rice/{rgb,fans}.json`); Clevo Control Center settings have to be recreated once.
+The backlight timer needs read access to `/dev/input/event*` (normally membership in the `input`
+group; the window warns when access is missing).
 
 The Windows 10/11 build uses PySide6 and looks the same. The hardware goes through Clevo's
 ACPI `_DSM` and the signed Insyde **AcpiBridge** driver instead of sysfs and `/dev/tuxedo_io`.
